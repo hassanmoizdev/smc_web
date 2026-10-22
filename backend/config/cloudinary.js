@@ -102,6 +102,11 @@ export const uploadConvocation = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit per file
 });
 
+export const uploadCareers = multer({
+  storage: createStorage('careers', ['jpg', 'jpeg', 'png', 'webp', 'pdf']),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit per file
+});
+
 // Utility function to delete files from Cloudinary
 export const deleteFromCloudinary = async (publicId) => {
   try {

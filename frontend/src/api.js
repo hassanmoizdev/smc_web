@@ -24,6 +24,7 @@ export const CONTENT_API = {
     NOTIFICATIONS: `${API_BASE_URL}/notifications`,
     RESEARCH: `${API_BASE_URL}/research`,
     CONVOCATION: `${API_BASE_URL}/convocation`,
+    CAREERS: `${API_BASE_URL}/careers`,
 };
 
 // Helper function to build URLs with IDs

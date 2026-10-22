@@ -20,6 +20,7 @@ import TermsConditions from "./pages/TermsConditions.jsx";
 import FacultyOfBasicSciences from "./pages/FacultyOfBasicSciences.jsx";
 import FacultyOfClinicalSciences from "./pages/FacultyOfClinicalSciences.jsx";
 import ConvocationForm from "./pages/ConvocationForm.jsx";
+import Careers from "./pages/Careers.jsx";
 
 // --- ADMIN PAGES ---
 import AdminLogin from "./admin/Auth.jsx";
@@ -36,6 +37,7 @@ import ResearchAdmin from "./admin/ResearchAdmin.jsx";
 import SiteSettings from "./admin/SiteSettings.jsx";
 import AdminProfile from "./admin/AdminProfile.jsx";
 import ConvocationAdmin from "./admin/ConvocationAdmin.jsx";
+import CareersAdmin from "./admin/CareersAdmin.jsx";
 import ProtectedRoute from "./admin/ProtectedRoute.jsx";
 
 function App() {
@@ -75,6 +77,7 @@ function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/downloads" element={<Downloads />} />
           <Route path="/convocation" element={<ConvocationForm />} />
+          <Route path="/careers" element={<Careers />} />
           <Route path="/contact-us" element={<ContactUs />} />
 
           {/* Legal Pages */}
@@ -104,6 +107,7 @@ function App() {
             <Route path="settings" element={<SiteSettings />} />
             <Route path="profile" element={<AdminProfile />} />
             <Route path="convocation" element={<ConvocationAdmin />} />
+            <Route path="careers" element={<CareersAdmin />} />
           </Route>
 
           {/* --- 404 PAGE --- */}

@@ -31,11 +31,11 @@ const AdvertisementModal = () => {
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-300"
       onClick={() => setIsOpen(false)}
     >
-      <div 
+      <div
         className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] border border-gray-100 transform transition-all animate-in zoom-in-95 duration-300"
         onClick={(e) => e.stopPropagation()}
       >
@@ -43,12 +43,12 @@ const AdvertisementModal = () => {
         <div className="bg-[#8B0000] text-white px-4 py-3 sm:px-5 sm:py-3.5 flex justify-between items-center relative overflow-hidden shrink-0 shadow-sm">
           <div className="absolute inset-0 bg-gradient-to-r from-red-950 via-[#8B0000] to-red-900 opacity-60"></div>
           <div className="flex items-center gap-2.5 relative z-10">
-            <span className="text-xl sm:text-2xl animate-pulse">📢</span> 
+            <span className="text-xl sm:text-2xl animate-pulse">📢</span>
             <h2 className="text-base sm:text-lg font-bold tracking-wide leading-tight">
               Important Announcement
             </h2>
           </div>
-          <button 
+          <button
             onClick={() => setIsOpen(false)}
             className="text-white hover:text-red-100 hover:bg-white/20 transition-all p-2 rounded-full relative z-10 flex-shrink-0"
             aria-label="Close"
@@ -59,15 +59,15 @@ const AdvertisementModal = () => {
 
         {/* Body - Notice Image */}
         <div className="p-3 sm:p-4 max-h-[72vh] overflow-y-auto bg-gray-50 flex flex-col items-center">
-          <a 
-            href="/images/image.png" 
-            target="_blank" 
+          <a
+            href="/images/image.png"
+            target="_blank"
             rel="noopener noreferrer"
             title="Click to view full image in a new tab"
             className="group block relative w-full rounded-xl overflow-hidden shadow-md bg-white border border-gray-200 cursor-zoom-in"
           >
-            <img 
-              src="/images/image.png" 
+            <img
+              src="/images/image.png"
               alt="University of Health Sciences Lahore - Corrigendum: Postgraduate Entrance Test (PGET) 2026 Extension in Application Submission Date"
               className="w-full h-auto object-contain block transition-transform duration-300 group-hover:scale-[1.01]"
               loading="eager"
@@ -81,13 +81,13 @@ const AdvertisementModal = () => {
 
         {/* Footer */}
         <div className="bg-white px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-gray-200 shrink-0">
-          <button 
+          <button
             onClick={() => setIsOpen(false)}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
           >
             Close
           </button>
-          
+
           <div className="flex items-center gap-2">
             <a
               href="/images/image.png"

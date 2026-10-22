@@ -173,15 +173,7 @@ function Footer() {
           </div>
 
           <div className="text-center text-[#bdbdbd] text-[0.85rem] py-6">
-            © {new Date().getFullYear()} Sargodha Medical College. Developed by{" "}
-            <a
-              href="https://hassanmoizportfolio.netlify.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#FFD700] font-bold hover:underline"
-            >
-              Moiz Hassan
-            </a>
+            © {new Date().getFullYear()} Sargodha Medical College. All rights reserved.
           </div>
         </div>
       </footer>

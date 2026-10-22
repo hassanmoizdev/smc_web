@@ -1,0 +1,265 @@
+import express from "express";
+import Career from "../models/Career.js";
+import { uploadCareers } from "../config/cloudinary.js";
+
+const router = express.Router();
+
+const cpUpload = uploadCareers.fields([
+  { name: "nocAttachment", maxCount: 1 },
+  { name: "pmdcAttachment", maxCount: 1 },
+]);
+
+function fileUrl(files, fieldName) {
+  const file = files?.[fieldName]?.[0];
+  if (!file) return "";
+  if (file.path && /^https?:\/\//i.test(file.path)) {
+    return file.path;
+  }
+  return `/uploads/careers/${file.filename}`;
+}
+
+function normalizeMediaUrl(url) {
+  if (!url || /^https?:\/\//i.test(url)) return url || "";
+  const normalized = String(url).replace(/\\/g, "/");
+  const idx = normalized.toLowerCase().indexOf("/uploads/");
+  return idx !== -1 ? normalized.slice(idx) : url;
+}
+
+function parseJsonArray(value) {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function toBool(value) {
+  return value === true || value === "true" || value === "Yes" || value === "on" || value === "1";
+}
+
+function formatRecord(record) {
+  const obj = record.toObject ? record.toObject() : { ...record };
+  obj.nocAttachment = normalizeMediaUrl(obj.nocAttachment);
+  obj.pmdcAttachment = normalizeMediaUrl(obj.pmdcAttachment);
+  return obj;
+}
+
+router.post("/", cpUpload, async (req, res) => {
+  try {
+    const {
+      name,
+      fatherName,
+      cnic,
+      contactNo,
+      mailingAddress,
+      dateOfBirth,
+      governmentEmployee,
+      pmdcCertificate,
+      postgraduate,
+      matricTotalMarks,
+      matricMarksObtained,
+      matricDivision,
+      intermediateTotalMarks,
+      intermediateMarksObtained,
+      intermediateDivision,
+      mbbsTotalMarks,
+      mbbsMarksObtained,
+      mbbsDivision,
+      otherEducation,
+      teachingExperience,
+      practicalExperience,
+      researchPapers,
+      positionHolder,
+      hifzEQuran,
+      exServiceMan,
+      exServiceFrom,
+      exServiceTo,
+    } = req.body;
+
+    if (!name?.trim() || !fatherName?.trim() || !cnic?.trim() || !contactNo?.trim()) {
+      return res.status(400).json({
+        error: "Name, Father's Name, CNIC, and Contact No. are required.",
+      });
+    }
+
+    if (!mailingAddress?.trim() || !dateOfBirth?.trim()) {
+      return res.status(400).json({
+        error: "Mailing Address and Date of Birth are required.",
+      });
+    }
+
+    const isGovEmployee = governmentEmployee === "Yes";
+    const hasPmdc = pmdcCertificate === "Yes";
+    const nocUrl = fileUrl(req.files, "nocAttachment");
+    const pmdcUrl = fileUrl(req.files, "pmdcAttachment");
+
+    if (isGovEmployee && !nocUrl) {
+      return res.status(400).json({
+        error: "NOC / Approval attachment is required for government employees.",
+      });
+    }
+
+    if (hasPmdc && !pmdcUrl) {
+      return res.status(400).json({
+        error: "PM&DC Experience / Eligibility Certificate upload is required.",
+      });
+    }
+
+    const allowedPg = ["FCPS", "MD", "MS", "other"];
+    const postgraduateList = parseJsonArray(postgraduate)
+      .filter((p) => allowedPg.includes(p?.pgType))
+      .map((p) => ({
+        pgType: p.pgType,
+        degreeName: p.pgType === "other" ? p.degreeName || "" : "",
+        passingYear: p.passingYear || "",
+      }));
+
+    const teaching = parseJsonArray(teachingExperience)
+      .filter((e) => e?.designation || e?.from || e?.to)
+      .map((e) => ({
+        designation: e.designation || "",
+        from: e.from || "",
+        to: e.to || "",
+      }));
+
+    const practical = parseJsonArray(practicalExperience)
+      .filter((e) => e?.designation || e?.from || e?.to)
+      .map((e) => ({
+        designation: e.designation || "",
+        from: e.from || "",
+        to: e.to || "",
+      }));
+
+    const papers = parseJsonArray(researchPapers)
+      .filter((p) => p?.title || p?.journalName)
+      .map((p) => ({
+        title: p.title || "",
+        journalName: p.journalName || "",
+      }));
+
+    const otherEduList = parseJsonArray(otherEducation)
+      .filter((e) => e?.degreeName || e?.passingYear)
+      .map((e) => ({
+        degreeName: e.degreeName || "",
+        passingYear: e.passingYear || "",
+      }));
+
+    const newApplication = new Career({
+      name: name.trim(),
+      fatherName: fatherName.trim(),
+      cnic: cnic.trim(),
+      contactNo: contactNo.trim(),
+      mailingAddress: mailingAddress.trim(),
+      dateOfBirth,
+      governmentEmployee: isGovEmployee ? "Yes" : "No",
+      nocAttachment: nocUrl,
+      pmdcCertificate: hasPmdc ? "Yes" : "No",
+      pmdcAttachment: pmdcUrl,
+      education: {
+        matric: {
+          totalMarks: matricTotalMarks || "",
+          marksObtained: matricMarksObtained || "",
+          division: matricDivision || "",
+        },
+        intermediate: {
+          totalMarks: intermediateTotalMarks || "",
+          marksObtained: intermediateMarksObtained || "",
+          division: intermediateDivision || "",
+        },
+        mbbs: {
+          totalMarks: mbbsTotalMarks || "",
+          marksObtained: mbbsMarksObtained || "",
+          division: mbbsDivision || "",
+        },
+        otherEducation: otherEduList,
+        postgraduate: postgraduateList,
+      },
+      teachingExperience: teaching,
+      practicalExperience: practical,
+      researchPapers: papers,
+      positionHolder: toBool(positionHolder),
+      hifzEQuran: toBool(hifzEQuran),
+      exServiceMan: exServiceMan === "Yes" ? "Yes" : "No",
+      exServiceFrom: exServiceMan === "Yes" ? exServiceFrom || "" : "",
+      exServiceTo: exServiceMan === "Yes" ? exServiceTo || "" : "",
+      status: "pending",
+    });
+
+    await newApplication.save();
+
+    res.status(201).json({
+      message: "Job application submitted successfully.",
+      record: formatRecord(newApplication),
+    });
+  } catch (error) {
+    console.error("Error submitting career application:", error);
+    res.status(500).json({
+      error: "An error occurred while submitting the application. Please try again.",
+    });
+  }
+});
+
+router.get("/", async (req, res) => {
+  try {
+    const records = await Career.find().sort({ createdAt: -1 });
+    res.status(200).json(records.map(formatRecord));
+  } catch (error) {
+    console.error("Error fetching career applications:", error);
+    res.status(500).json({ error: "Failed to fetch applications" });
+  }
+});
+
+router.get("/:id", async (req, res) => {
+  try {
+    const record = await Career.findById(req.params.id);
+    if (!record) {
+      return res.status(404).json({ error: "Application not found" });
+    }
+    res.status(200).json(formatRecord(record));
+  } catch (error) {
+    res.status(500).json({ error: "Failed to fetch application" });
+  }
+});
+
+router.patch("/:id/status", async (req, res) => {
+  try {
+    const { status } = req.body;
+    const allowed = ["pending", "reviewed", "shortlisted", "rejected"];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: "Invalid status value." });
+    }
+
+    const record = await Career.findById(req.params.id);
+    if (!record) {
+      return res.status(404).json({ error: "Application not found" });
+    }
+
+    record.status = status;
+    await record.save();
+
+    res.status(200).json({
+      message: `Application marked as ${status}.`,
+      record: formatRecord(record),
+    });
+  } catch (error) {
+    console.error("Error updating career status:", error);
+    res.status(500).json({ error: "Failed to update status" });
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const deleted = await Career.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Application not found" });
+    }
+    res.status(200).json({ message: "Application deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to delete application" });
+  }
+});
+
+export default router;

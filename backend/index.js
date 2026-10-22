@@ -16,6 +16,7 @@ import researchRoutes from "./routes/researchRoutes.js";
 import siteSettingRoutes from "./routes/siteSettingRoutes.js";
 import sliderRoutes from "./routes/sliderRoutes.js";
 import convocationRoutes from "./routes/convocationRoutes.js";
+import careersRoutes from "./routes/careersRoutes.js";
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -54,6 +55,7 @@ if (!isVercelDeploy) {
     path.join(__dirname, "uploads/research"),
     path.join(__dirname, "uploads/logos"),
     path.join(__dirname, "uploads/convocations"),
+    path.join(__dirname, "uploads/careers"),
   ];
   uploadDirs.forEach((dir) => {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -110,6 +112,7 @@ app.use(`/api/research`, researchRoutes);
 app.use(`/api/site-settings`, siteSettingRoutes);
 app.use(`/api/slider`, sliderRoutes);
 app.use(`/api/convocation`, convocationRoutes);
+app.use(`/api/careers`, careersRoutes);
 
 // Serve React build in production (after API routes so /api/* is not swallowed)
 if (process.env.NODE_ENV === "production" && fs.existsSync(path.join(__dirname, "../frontend/build"))) {

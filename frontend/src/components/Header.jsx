@@ -240,6 +240,14 @@ function Header() {
             </li>
             <li>
               <NavLink
+                to="/careers"
+                className={({ isActive }) => navClass(isActive)}
+              >
+                CAREERS
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
                 to="/contact-us"
                 className={({ isActive }) => navClass(isActive)}
               >

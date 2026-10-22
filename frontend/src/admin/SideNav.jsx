@@ -13,6 +13,7 @@ import {
   Menu,
   Building2,
   GraduationCap,
+  Briefcase,
   X
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ function SideNav() {
     { title: "Notifications", path: "/admin/notifications", icon: <Bell size={20} /> },
     { title: "Research", path: "/admin/research", icon: <FlaskConical size={20} /> },
     { title: "Convocation", path: "/admin/convocation", icon: <GraduationCap size={20} /> },
+    { title: "Careers", path: "/admin/careers", icon: <Briefcase size={20} /> },
     { title: "Site Settings", path: "/admin/settings", icon: <Settings size={20} /> },
     { title: "Profile", path: "/admin/profile", icon: <User size={20} /> },
   ];
