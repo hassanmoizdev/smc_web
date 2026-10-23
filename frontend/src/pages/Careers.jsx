@@ -1,15 +1,37 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import Captcha from "../components/Captcha";
 import { Helmet } from "react-helmet-async";
 import { CONTENT_API } from "../api";
+import { FaShieldAlt } from "react-icons/fa";
+
 
 const emptyMarks = () => ({ totalMarks: "", marksObtained: "", division: "" });
+const emptyMbbsYear = (yearLabel) => ({
+  yearLabel,
+  totalMarks: "",
+  marksObtained: "",
+  percentage: "",
+  isPositionHolder: false,
+  position: "",
+});
+const MBBS_YEAR_LABELS = [
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+];
 const emptyOtherEducation = () => ({
   degreeName: "",
   passingYear: "",
 });
-const emptyExperience = () => ({ designation: "", from: "", to: "" });
+const emptyExperience = () => ({
+  designation: "",
+  departmentInstitute: "",
+  from: "",
+  to: "",
+});
 const emptyPaper = () => ({ title: "", journalName: "" });
 
 const initialForm = {
@@ -26,17 +48,17 @@ const initialForm = {
   matric: emptyMarks(),
   intermediate: emptyMarks(),
   mbbs: emptyMarks(),
+  mbbsYears: MBBS_YEAR_LABELS.map((label) => emptyMbbsYear(label)),
   otherEducation: [],
   postgraduate: {
-    FCPS: { selected: false, passingYear: "" },
-    MD: { selected: false, passingYear: "" },
-    MS: { selected: false, passingYear: "" },
-    other: { selected: false, degreeName: "", passingYear: "" },
+    FCPS: { selected: false, passingYear: "", institute: "" },
+    MD: { selected: false, passingYear: "", institute: "" },
+    MS: { selected: false, passingYear: "", institute: "" },
+    other: { selected: false, degreeName: "", passingYear: "", institute: "" },
   },
   teachingExperience: [emptyExperience()],
   practicalExperience: [emptyExperience()],
   researchPapers: [emptyPaper()],
-  positionHolder: false,
   hifzEQuran: false,
   exServiceMan: "No",
   exServiceFrom: "",
@@ -55,6 +77,27 @@ const Careers = () => {
   const [formData, setFormData] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState({ type: "", message: "" });
+  const [captchaCode, setCaptchaCode] = useState("");
+  const [captchaInput, setCaptchaInput] = useState("");
+  const [captchaError, setCaptchaError] = useState("");
+
+  const generateNewCaptcha = useCallback(() => {
+    // Alphanumeric pool excluding easily confused characters (0, O, 1, I, l)
+    const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let result = "";
+    for (let i = 0; i < 6; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setCaptchaCode(result);
+    setCaptchaInput("");
+    setCaptchaError("");
+    return result;
+  }, []);
+
+  useEffect(() => {
+    generateNewCaptcha();
+  }, [generateNewCaptcha]);
+
 
   const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
@@ -108,6 +151,29 @@ const Careers = () => {
     e.preventDefault();
     setIsSubmitting(true);
     setSubmitStatus({ type: "", message: "" });
+    setCaptchaError("");
+
+    if (!captchaInput.trim()) {
+      setCaptchaError("Please enter the verification code.");
+      setSubmitStatus({
+        type: "error",
+        message: "Security verification (CAPTCHA) is required before submitting.",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (captchaInput.trim().toUpperCase() !== captchaCode.toUpperCase()) {
+      setCaptchaError("Incorrect code. A new code has been generated.");
+      setSubmitStatus({
+        type: "error",
+        message: "Incorrect CAPTCHA verification code. Please enter the new code shown.",
+      });
+      generateNewCaptcha();
+      setIsSubmitting(false);
+      return;
+    }
+
 
     if (formData.governmentEmployee === "Yes" && !formData.nocAttachment) {
       setSubmitStatus({
@@ -142,6 +208,7 @@ const Careers = () => {
         pgType: key,
         degreeName: key === "other" ? formData.postgraduate.other.degreeName : "",
         passingYear: formData.postgraduate[key].passingYear || "",
+        institute: formData.postgraduate[key].institute || "",
       }));
     data.append("postgraduate", JSON.stringify(postgraduateList));
     data.append("matricTotalMarks", formData.matric.totalMarks);
@@ -153,11 +220,12 @@ const Careers = () => {
     data.append("mbbsTotalMarks", formData.mbbs.totalMarks);
     data.append("mbbsMarksObtained", formData.mbbs.marksObtained);
     data.append("mbbsDivision", formData.mbbs.division);
+    data.append("mbbsYears", JSON.stringify(formData.mbbsYears));
     data.append("otherEducation", JSON.stringify(formData.otherEducation));
     data.append("teachingExperience", JSON.stringify(formData.teachingExperience));
     data.append("practicalExperience", JSON.stringify(formData.practicalExperience));
     data.append("researchPapers", JSON.stringify(formData.researchPapers));
-    data.append("positionHolder", formData.positionHolder ? "true" : "false");
+    data.append("positionHolder", "false");
     data.append("hifzEQuran", formData.hifzEQuran ? "true" : "false");
     data.append("exServiceMan", formData.exServiceMan);
     data.append("exServiceFrom", formData.exServiceFrom);
@@ -182,12 +250,15 @@ const Careers = () => {
         document.querySelectorAll('input[type="file"]').forEach((input) => {
           input.value = "";
         });
+        generateNewCaptcha();
       } else {
         setSubmitStatus({
           type: "error",
           message: result.error || "Failed to submit application.",
         });
+        generateNewCaptcha();
       }
+
     } catch (error) {
       console.error("Submission error:", error);
       setSubmitStatus({
@@ -237,6 +308,17 @@ const Careers = () => {
     </div>
   );
 
+  const handleMbbsYearChange = (index, field, value) => {
+    setFormData((prev) => {
+      const years = [...prev.mbbsYears];
+      years[index] = { ...years[index], [field]: value };
+      if (field === "isPositionHolder" && !value) {
+        years[index].position = "";
+      }
+      return { ...prev, mbbsYears: years };
+    });
+  };
+
   const renderExperienceList = (title, listName) => (
     <div>
       <div className="flex items-center justify-between mb-3">
@@ -253,7 +335,7 @@ const Careers = () => {
         {formData[listName].map((item, index) => (
           <div
             key={`${listName}-${index}`}
-            className="grid grid-cols-1 md:grid-cols-4 gap-4 border border-gray-100 rounded-md p-4 bg-gray-50"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 border border-gray-100 rounded-md p-4 bg-gray-50"
           >
             <div>
               <label className={labelClass}>Designation</label>
@@ -265,6 +347,23 @@ const Careers = () => {
                 }
                 className={inputClass}
                 placeholder="Designation"
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Dept / Institute</label>
+              <input
+                type="text"
+                value={item.departmentInstitute}
+                onChange={(e) =>
+                  handleListChange(
+                    listName,
+                    index,
+                    "departmentInstitute",
+                    e.target.value
+                  )
+                }
+                className={inputClass}
+                placeholder="Department / Institute"
               />
             </div>
             <div>
@@ -312,8 +411,8 @@ const Careers = () => {
           selected: !prev.postgraduate[opt].selected,
           ...(prev.postgraduate[opt].selected
             ? opt === "other"
-              ? { degreeName: "", passingYear: "" }
-              : { passingYear: "" }
+              ? { degreeName: "", passingYear: "", institute: "" }
+              : { passingYear: "", institute: "" }
             : {}),
         },
       },
@@ -527,6 +626,96 @@ const Careers = () => {
                 {renderMarksRow("Intermediate", "intermediate")}
                 {renderMarksRow("MBBS", "mbbs")}
 
+                <div className="ml-0 md:ml-4 space-y-3 border-l-2 border-[#8b0000]/20 pl-0 md:pl-4">
+                  <p className="text-sm font-semibold text-gray-600">
+                    MBBS Year-wise Details
+                  </p>
+                  {formData.mbbsYears.map((year, index) => (
+                    <div
+                      key={year.yearLabel}
+                      className="border border-gray-200 rounded-md p-4 bg-white space-y-3"
+                    >
+                      <p className="font-semibold text-[#8b0000]">{year.yearLabel}</p>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                          <label className={labelClass}>Total Marks</label>
+                          <input
+                            type="text"
+                            value={year.totalMarks}
+                            onChange={(e) =>
+                              handleMbbsYearChange(index, "totalMarks", e.target.value)
+                            }
+                            className={inputClass}
+                            placeholder="Total"
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass}>Marks Obtained</label>
+                          <input
+                            type="text"
+                            value={year.marksObtained}
+                            onChange={(e) =>
+                              handleMbbsYearChange(index, "marksObtained", e.target.value)
+                            }
+                            className={inputClass}
+                            placeholder="Obtained"
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass}>Percentage</label>
+                          <input
+                            type="text"
+                            value={year.percentage}
+                            onChange={(e) =>
+                              handleMbbsYearChange(index, "percentage", e.target.value)
+                            }
+                            className={inputClass}
+                            placeholder="e.g. 75%"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="inline-flex items-center gap-2 mb-2">
+                          <input
+                            type="checkbox"
+                            checked={year.isPositionHolder}
+                            onChange={(e) =>
+                              handleMbbsYearChange(
+                                index,
+                                "isPositionHolder",
+                                e.target.checked
+                              )
+                            }
+                            className="rounded text-[#8b0000] focus:ring-[#8b0000]"
+                          />
+                          <span className="text-sm font-medium text-gray-700">
+                            Position Holder
+                          </span>
+                        </label>
+                        {year.isPositionHolder && (
+                          <div className="flex flex-wrap gap-4 mt-1 ml-6">
+                            {["1st", "2nd", "3rd"].map((pos) => (
+                              <label key={pos} className="inline-flex items-center">
+                                <input
+                                  type="radio"
+                                  name={`mbbs-pos-${index}`}
+                                  value={pos}
+                                  checked={year.position === pos}
+                                  onChange={() =>
+                                    handleMbbsYearChange(index, "position", pos)
+                                  }
+                                  className="text-[#8b0000] focus:ring-[#8b0000]"
+                                />
+                                <span className="ml-2 text-sm">{pos}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
                 {formData.otherEducation.map((edu, index) => (
                   <div
                     key={`other-edu-${index}`}
@@ -603,24 +792,38 @@ const Careers = () => {
                       formData.postgraduate[opt].selected && (
                         <div
                           key={opt}
-                          className="bg-gray-50 border border-gray-200 p-4 rounded-md"
+                          className="bg-gray-50 border border-gray-200 p-4 rounded-md grid grid-cols-1 md:grid-cols-2 gap-4"
                         >
-                          <label className={labelClass}>{opt} — Passing Year</label>
-                          <input
-                            type="text"
-                            value={formData.postgraduate[opt].passingYear}
-                            onChange={(e) =>
-                              updatePostgraduateField(opt, "passingYear", e.target.value)
-                            }
-                            className={inputClass}
-                            placeholder="e.g. 2020"
-                          />
+                          <div>
+                            <label className={labelClass}>{opt} — Passing Year</label>
+                            <input
+                              type="text"
+                              value={formData.postgraduate[opt].passingYear}
+                              onChange={(e) =>
+                                updatePostgraduateField(opt, "passingYear", e.target.value)
+                              }
+                              className={inputClass}
+                              placeholder="e.g. 2020"
+                            />
+                          </div>
+                          <div>
+                            <label className={labelClass}>Institute</label>
+                            <input
+                              type="text"
+                              value={formData.postgraduate[opt].institute}
+                              onChange={(e) =>
+                                updatePostgraduateField(opt, "institute", e.target.value)
+                              }
+                              className={inputClass}
+                              placeholder="Institute name"
+                            />
+                          </div>
                         </div>
                       )
                   )}
 
                   {formData.postgraduate.other.selected && (
-                    <div className="bg-gray-50 border border-gray-200 p-4 rounded-md grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-gray-50 border border-gray-200 p-4 rounded-md grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
                         <label className={labelClass}>Degree Name</label>
                         <input
@@ -643,6 +846,18 @@ const Careers = () => {
                           }
                           className={inputClass}
                           placeholder="e.g. 2020"
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Institute</label>
+                        <input
+                          type="text"
+                          value={formData.postgraduate.other.institute}
+                          onChange={(e) =>
+                            updatePostgraduateField("other", "institute", e.target.value)
+                          }
+                          className={inputClass}
+                          placeholder="Institute name"
                         />
                       </div>
                     </div>
@@ -730,83 +945,89 @@ const Careers = () => {
               </div>
             </div>
 
-            {/* Additional */}
+            {/* Hafiz-e-Quran */}
             <div>
-              <h2 className={sectionTitle}>Additional Information</h2>
-              <div className="space-y-4">
-                <label className="inline-flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="positionHolder"
-                    checked={formData.positionHolder}
-                    onChange={handleChange}
-                    className="rounded text-[#8b0000] focus:ring-[#8b0000]"
-                  />
-                  <span className="text-sm font-medium text-gray-700">
-                    Position Holder
-                  </span>
-                </label>
+              <h2 className={sectionTitle}>Hafiz-e-Quran</h2>
+              <label className="inline-flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  name="hifzEQuran"
+                  checked={formData.hifzEQuran}
+                  onChange={handleChange}
+                  className="mt-1 rounded text-[#8b0000] focus:ring-[#8b0000]"
+                />
+                <span className="text-sm font-medium text-gray-700">
+                  Yes — Certificate issued by Government approved boards
+                </span>
+              </label>
+            </div>
 
-                <label className="inline-flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    name="hifzEQuran"
-                    checked={formData.hifzEQuran}
-                    onChange={handleChange}
-                    className="mt-1 rounded text-[#8b0000] focus:ring-[#8b0000]"
-                  />
-                  <span className="text-sm font-medium text-gray-700">
-                    Hifz-e-Quran{" "}
-                    <span className="text-gray-500 font-normal">
-                      (Certificate issued by Government approved boards)
-                    </span>
-                  </span>
-                </label>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Ex-Service Man
+            {/* Ex-Service Man */}
+            <div>
+              <h2 className={sectionTitle}>Ex-Service Man</h2>
+              <div className="flex gap-4 mb-4">
+                {["Yes", "No"].map((opt) => (
+                  <label key={opt} className="inline-flex items-center">
+                    <input
+                      type="radio"
+                      name="exServiceMan"
+                      value={opt}
+                      checked={formData.exServiceMan === opt}
+                      onChange={handleChange}
+                      className="text-[#8b0000] focus:ring-[#8b0000]"
+                    />
+                    <span className="ml-2">{opt}</span>
                   </label>
-                  <div className="flex gap-4 mb-4">
-                    {["Yes", "No"].map((opt) => (
-                      <label key={opt} className="inline-flex items-center">
-                        <input
-                          type="radio"
-                          name="exServiceMan"
-                          value={opt}
-                          checked={formData.exServiceMan === opt}
-                          onChange={handleChange}
-                          className="text-[#8b0000] focus:ring-[#8b0000]"
-                        />
-                        <span className="ml-2">{opt}</span>
-                      </label>
-                    ))}
+                ))}
+              </div>
+              {formData.exServiceMan === "Yes" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 border border-gray-200 p-4 rounded-md">
+                  <div>
+                    <label className={labelClass}>From</label>
+                    <input
+                      type="date"
+                      name="exServiceFrom"
+                      value={formData.exServiceFrom}
+                      onChange={handleChange}
+                      className={inputClass}
+                    />
                   </div>
-                  {formData.exServiceMan === "Yes" && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 border border-gray-200 p-4 rounded-md">
-                      <div>
-                        <label className={labelClass}>From</label>
-                        <input
-                          type="date"
-                          name="exServiceFrom"
-                          value={formData.exServiceFrom}
-                          onChange={handleChange}
-                          className={inputClass}
-                        />
-                      </div>
-                      <div>
-                        <label className={labelClass}>To</label>
-                        <input
-                          type="date"
-                          name="exServiceTo"
-                          value={formData.exServiceTo}
-                          onChange={handleChange}
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-                  )}
+                  <div>
+                    <label className={labelClass}>To</label>
+                    <input
+                      type="date"
+                      name="exServiceTo"
+                      value={formData.exServiceTo}
+                      onChange={handleChange}
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
+              )}
+            </div>
+
+            {/* Security Verification (CAPTCHA) */}
+            <div>
+              <h2 className={sectionTitle}>
+                <span className="inline-flex items-center gap-2">
+                  <FaShieldAlt className="text-[#8b0000] text-lg" />
+                  Security Verification
+                </span>
+              </h2>
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-5">
+                <p className="text-sm text-gray-700 mb-3 font-medium">
+                  Please enter the 6 characters shown in the security image below:
+                </p>
+                <Captcha
+                  code={captchaCode}
+                  onRefresh={generateNewCaptcha}
+                  userInput={captchaInput}
+                  onChange={(val) => {
+                    setCaptchaInput(val);
+                    if (captchaError) setCaptchaError("");
+                  }}
+                  error={captchaError}
+                />
               </div>
             </div>
 

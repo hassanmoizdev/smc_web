@@ -68,6 +68,7 @@ router.post("/", cpUpload, async (req, res) => {
       mbbsTotalMarks,
       mbbsMarksObtained,
       mbbsDivision,
+      mbbsYears,
       otherEducation,
       teachingExperience,
       practicalExperience,
@@ -115,20 +116,37 @@ router.post("/", cpUpload, async (req, res) => {
         pgType: p.pgType,
         degreeName: p.pgType === "other" ? p.degreeName || "" : "",
         passingYear: p.passingYear || "",
+        institute: p.institute || "",
       }));
 
+    const allowedPositions = ["", "1st", "2nd", "3rd"];
+    const mbbsYearsList = parseJsonArray(mbbsYears).map((y) => {
+      const isHolder = toBool(y?.isPositionHolder);
+      const position = allowedPositions.includes(y?.position) ? y.position : "";
+      return {
+        yearLabel: y.yearLabel || "",
+        totalMarks: y.totalMarks || "",
+        marksObtained: y.marksObtained || "",
+        percentage: y.percentage || "",
+        isPositionHolder: isHolder,
+        position: isHolder ? position : "",
+      };
+    });
+
     const teaching = parseJsonArray(teachingExperience)
-      .filter((e) => e?.designation || e?.from || e?.to)
+      .filter((e) => e?.designation || e?.departmentInstitute || e?.from || e?.to)
       .map((e) => ({
         designation: e.designation || "",
+        departmentInstitute: e.departmentInstitute || "",
         from: e.from || "",
         to: e.to || "",
       }));
 
     const practical = parseJsonArray(practicalExperience)
-      .filter((e) => e?.designation || e?.from || e?.to)
+      .filter((e) => e?.designation || e?.departmentInstitute || e?.from || e?.to)
       .map((e) => ({
         designation: e.designation || "",
+        departmentInstitute: e.departmentInstitute || "",
         from: e.from || "",
         to: e.to || "",
       }));
@@ -173,6 +191,7 @@ router.post("/", cpUpload, async (req, res) => {
           totalMarks: mbbsTotalMarks || "",
           marksObtained: mbbsMarksObtained || "",
           division: mbbsDivision || "",
+          years: mbbsYearsList,
         },
         otherEducation: otherEduList,
         postgraduate: postgraduateList,

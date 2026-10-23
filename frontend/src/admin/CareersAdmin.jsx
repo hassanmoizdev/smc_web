@@ -265,7 +265,7 @@ function CareersAdmin() {
               <div>
                 <p className="font-semibold text-[#800000] mb-2">Education</p>
                 <div className="space-y-1 text-gray-700">
-                  {["matric", "intermediate", "mbbs"].map((key) => {
+                  {["matric", "intermediate"].map((key) => {
                     const m = selected.education?.[key];
                     if (!m) return null;
                     return (
@@ -275,6 +275,29 @@ function CareersAdmin() {
                       </p>
                     );
                   })}
+                  {selected.education?.mbbs && (
+                    <div>
+                      <p>
+                        <span className="font-medium">MBBS:</span>{" "}
+                        {selected.education.mbbs.marksObtained || "—"} /{" "}
+                        {selected.education.mbbs.totalMarks || "—"} (
+                        {selected.education.mbbs.division || "—"})
+                      </p>
+                      {(selected.education.mbbs.years || []).length > 0 && (
+                        <ul className="mt-1 ml-3 space-y-0.5 text-gray-600">
+                          {selected.education.mbbs.years.map((y, i) => (
+                            <li key={i}>
+                              {y.yearLabel}: {y.marksObtained || "—"} / {y.totalMarks || "—"}{" "}
+                              ({y.percentage || "—"}%)
+                              {y.isPositionHolder
+                                ? ` — Position: ${y.position || "Yes"}`
+                                : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                   {(selected.education?.otherEducation || []).map((edu, i) => (
                     <p key={`other-edu-${i}`}>
                       <span className="font-medium">{edu.degreeName || "Other"}:</span>{" "}
@@ -290,6 +313,7 @@ function CareersAdmin() {
                             {pg.pgType === "other" ? "Other" : pg.pgType}
                             {pg.degreeName ? ` — ${pg.degreeName}` : ""}
                             {pg.passingYear ? ` (${pg.passingYear})` : ""}
+                            {pg.institute ? ` @ ${pg.institute}` : ""}
                           </li>
                         ))}
                       </ul>
@@ -306,7 +330,9 @@ function CareersAdmin() {
                   ) : (
                     selected.teachingExperience.map((e, i) => (
                       <p key={i} className="text-gray-700">
-                        {e.designation} ({e.from} → {e.to})
+                        {e.designation}
+                        {e.departmentInstitute ? ` — ${e.departmentInstitute}` : ""} (
+                        {e.from} → {e.to})
                       </p>
                     ))
                   )}
@@ -318,7 +344,9 @@ function CareersAdmin() {
                   ) : (
                     selected.practicalExperience.map((e, i) => (
                       <p key={i} className="text-gray-700">
-                        {e.designation} ({e.from} → {e.to})
+                        {e.designation}
+                        {e.departmentInstitute ? ` — ${e.departmentInstitute}` : ""} (
+                        {e.from} → {e.to})
                       </p>
                     ))
                   )}
@@ -340,14 +368,10 @@ function CareersAdmin() {
 
               <div className="flex flex-wrap gap-4 text-gray-700">
                 <p>
-                  Position Holder:{" "}
-                  <strong>{selected.positionHolder ? "Yes" : "No"}</strong>
+                  Hafiz-e-Quran: <strong>{selected.hifzEQuran ? "Yes" : "No"}</strong>
                 </p>
                 <p>
-                  Hifz-e-Quran: <strong>{selected.hifzEQuran ? "Yes" : "No"}</strong>
-                </p>
-                <p>
-                  Ex-Service: <strong>{selected.exServiceMan}</strong>
+                  Ex-Service Man: <strong>{selected.exServiceMan}</strong>
                   {selected.exServiceMan === "Yes" &&
                     ` (${selected.exServiceFrom} → ${selected.exServiceTo})`}
                 </p>

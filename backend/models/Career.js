@@ -9,6 +9,22 @@ const marksSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const mbbsYearSchema = new mongoose.Schema(
+  {
+    yearLabel: { type: String, default: "" },
+    totalMarks: { type: String, default: "" },
+    marksObtained: { type: String, default: "" },
+    percentage: { type: String, default: "" },
+    isPositionHolder: { type: Boolean, default: false },
+    position: {
+      type: String,
+      enum: ["", "1st", "2nd", "3rd"],
+      default: "",
+    },
+  },
+  { _id: false }
+);
+
 const otherEducationSchema = new mongoose.Schema(
   {
     degreeName: { type: String, default: "" },
@@ -20,6 +36,7 @@ const otherEducationSchema = new mongoose.Schema(
 const experienceSchema = new mongoose.Schema(
   {
     designation: { type: String, default: "" },
+    departmentInstitute: { type: String, default: "" },
     from: { type: String, default: "" },
     to: { type: String, default: "" },
   },
@@ -43,6 +60,7 @@ const postgraduateSchema = new mongoose.Schema(
     },
     degreeName: { type: String, default: "" },
     passingYear: { type: String, default: "" },
+    institute: { type: String, default: "" },
   },
   { _id: false }
 );
@@ -62,7 +80,12 @@ const careerSchema = new mongoose.Schema(
     education: {
       matric: { type: marksSchema, default: () => ({}) },
       intermediate: { type: marksSchema, default: () => ({}) },
-      mbbs: { type: marksSchema, default: () => ({}) },
+      mbbs: {
+        totalMarks: { type: String, default: "" },
+        marksObtained: { type: String, default: "" },
+        division: { type: String, default: "" },
+        years: { type: [mbbsYearSchema], default: [] },
+      },
       otherEducation: { type: [otherEducationSchema], default: [] },
       postgraduate: { type: [postgraduateSchema], default: [] },
     },
