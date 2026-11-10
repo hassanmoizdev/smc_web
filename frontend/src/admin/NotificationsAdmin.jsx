@@ -13,7 +13,6 @@ function NotificationsAdmin() {
     image: null,
   });
 
-  const API_BASE = process.env.REACT_APP_API_URL;
   useEffect(() => {
     fetchNotes();
   }, []);
@@ -52,7 +51,7 @@ function NotificationsAdmin() {
     if (formData.image) formDataToSend.append("image", formData.image);
 
     try {
-      const res = await fetch(`${API_BASE}/notifications`, {
+      const res = await fetch(CONTENT_API.NOTIFICATIONS, {
         method: "POST",
         body: formDataToSend,
       });
@@ -77,7 +76,7 @@ function NotificationsAdmin() {
     if (!window.confirm("Are you sure you want to delete this notification?"))
       return;
     try {
-      await fetch(`${API_BASE}/notifications/${id}`, {
+      await fetch(`${CONTENT_API.NOTIFICATIONS}/${id}`, {
         method: "DELETE",
       });
       setNotes((prev) => prev.filter((n) => n._id !== id));

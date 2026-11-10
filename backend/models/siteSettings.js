@@ -8,6 +8,11 @@ const siteSettingsSchema = new mongoose.Schema({
   whatsapp: { type: String, default: "03200827294" },
   email: { type: String, default: "principal.smc.health@punjab.gov.pk" },
   mapEmbedUrl: { type: String, default: "https://maps.app.goo.gl/RDtG8eVdgNAQK1xWA  " },
+  mapLocation: {
+    latitude: { type: Number, default: 32.08237311905389 },
+    longitude: { type: Number, default: 72.67886211039271 },
+    zoom: { type: Number, default: 15 },
+  },
   socialLinks: {
     facebook: { type: String, default: "https://www.facebook.com/smc" },
     instagram: { type: String, default: "https://www.instagram.com/smc" },

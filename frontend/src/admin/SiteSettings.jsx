@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { REQUEST_CONFIG } from "../api";
+import { SETTINGS_API } from "../api";
 import { 
   Settings, 
   MapPin, 
@@ -10,10 +10,9 @@ import {
   Globe, 
   Navigation, 
   Save, 
-  MessageCircle 
+  MessageCircle,
+  Loader2
 } from "lucide-react";
-
-const BASE_API_URL = process.env.REACT_APP_API_URL;
 
 function SiteSettings() {
   const [settings, setSettings] = useState({
@@ -36,6 +35,7 @@ function SiteSettings() {
     },
   });
 
+  const [isSaving, setIsSaving] = useState(false);
   const [mapMode, setMapMode] = useState("coordinates");
   const [message, setMessage] = useState({ text: "", type: "" });
 
@@ -45,10 +45,31 @@ function SiteSettings() {
   };
 
   useEffect(() => {
-    const apiUrl = `${BASE_API_URL}/site-settings`;
-    fetch(apiUrl)
-      .then((res) => res.ok ? res.json() : Promise.reject(res))
-      .then((data) => setSettings((prev) => ({ ...prev, ...data })))
+    fetch(SETTINGS_API.SITE)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data) => {
+        if (data) {
+          setSettings((prev) => ({
+            ...prev,
+            ...data,
+            mapLocation: {
+              ...prev.mapLocation,
+              ...(data.mapLocation || {}),
+            },
+            socialLinks: {
+              ...prev.socialLinks,
+              ...(data.socialLinks || {}),
+            },
+            openingHours: {
+              ...prev.openingHours,
+              ...(data.openingHours || {}),
+            },
+          }));
+          if (data.mapEmbedUrl && !data.mapLocation) {
+            setMapMode("embed");
+          }
+        }
+      })
       .catch((error) => {
         console.error("Fetch Error:", error);
         showMessage("Failed to load settings", "error");
@@ -57,13 +78,13 @@ function SiteSettings() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setSettings({ ...settings, [name]: value });
+    setSettings((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleNestedChange = (category, field, value) => {
     setSettings(prev => ({
       ...prev,
-      [category]: { ...prev[category], [field]: value }
+      [category]: { ...(prev[category] || {}), [field]: value }
     }));
   };
 
@@ -82,19 +103,28 @@ function SiteSettings() {
 
   const handleSave = async () => {
     try {
-      const res = await fetch(`${BASE_API_URL}/site-settings`, {
+      setIsSaving(true);
+      const token = localStorage.getItem("admin_token") || localStorage.getItem("token");
+      const res = await fetch(SETTINGS_API.SITE, {
         method: "POST",
         headers: {
           'Content-Type': 'application/json',
-          ...(REQUEST_CONFIG.headers || {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(settings),
       });
 
-      if (res.ok) showMessage("Site settings updated!");
-      else showMessage("Save failed", "error");
+      if (res.ok) {
+        showMessage("Site settings updated!");
+      } else {
+        const errData = await res.json().catch(() => null);
+        showMessage(errData?.error || "Save failed", "error");
+      }
     } catch (err) {
+      console.error("Save error:", err);
       showMessage("Connection error", "error");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -132,7 +162,7 @@ function SiteSettings() {
             <div className="flex flex-col gap-2">
               <label className="text-sm font-bold text-gray-600 flex items-center gap-2"><MapPin size={16}/> Physical Address</label>
               <textarea 
-                name="address" value={settings.address} onChange={handleChange} rows="2"
+                name="address" value={settings.address || ""} onChange={handleChange} rows="2"
                 className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
               />
             </div>
@@ -141,14 +171,14 @@ function SiteSettings() {
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-bold text-gray-600 flex items-center gap-2"><Phone size={16}/> Phone</label>
                 <input 
-                  name="phone" value={settings.phone} onChange={handleChange}
+                  name="phone" value={settings.phone || ""} onChange={handleChange}
                   className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
                 />
               </div>
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-bold text-gray-600 flex items-center gap-2"><MessageCircle size={16}/> WhatsApp</label>
                 <input 
-                  name="whatsapp" value={settings.whatsapp} onChange={handleChange}
+                  name="whatsapp" value={settings.whatsapp || ""} onChange={handleChange}
                   className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
                 />
               </div>
@@ -157,7 +187,7 @@ function SiteSettings() {
             <div className="flex flex-col gap-2">
               <label className="text-sm font-bold text-gray-600 flex items-center gap-2"><Mail size={16}/> Business Email</label>
               <input 
-                name="email" value={settings.email} onChange={handleChange}
+                name="email" value={settings.email || ""} onChange={handleChange}
                 className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
               />
             </div>
@@ -170,11 +200,11 @@ function SiteSettings() {
             <Share2 size={20} className="text-[#800000]" /> Social Presence
           </h3>
           <div className="grid grid-cols-1 gap-4">
-            {Object.keys(settings.socialLinks).map((platform) => (
+            {Object.keys(settings.socialLinks || {}).map((platform) => (
               <div key={platform} className="flex flex-col gap-2 uppercase tracking-tighter">
                 <label className="text-xs font-black text-gray-400">{platform}</label>
                 <input 
-                  value={settings.socialLinks[platform]}
+                  value={settings.socialLinks?.[platform] || ""}
                   onChange={(e) => handleNestedChange("socialLinks", platform, e.target.value)}
                   placeholder={`https://${platform}.com/yourbrand`}
                   className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
@@ -206,22 +236,22 @@ function SiteSettings() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-bold text-gray-500">Latitude</label>
-                <input type="number" step="any" value={settings.mapLocation.latitude} onChange={(e) => handleNestedChange("mapLocation", "latitude", e.target.value)} className="p-3 bg-white border border-gray-200 rounded-xl outline-none" />
+                <input type="number" step="any" value={settings.mapLocation?.latitude ?? ""} onChange={(e) => handleNestedChange("mapLocation", "latitude", e.target.value)} className="p-3 bg-white border border-gray-200 rounded-xl outline-none" />
               </div>
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-bold text-gray-500">Longitude</label>
-                <input type="number" step="any" value={settings.mapLocation.longitude} onChange={(e) => handleNestedChange("mapLocation", "longitude", e.target.value)} className="p-3 bg-white border border-gray-200 rounded-xl outline-none" />
+                <input type="number" step="any" value={settings.mapLocation?.longitude ?? ""} onChange={(e) => handleNestedChange("mapLocation", "longitude", e.target.value)} className="p-3 bg-white border border-gray-200 rounded-xl outline-none" />
               </div>
               <button onClick={handleGetCurrentLocation} className="bg-green-600 hover:bg-green-700 text-white p-3 rounded-xl font-bold transition-all">Capture My GPS</button>
               <a 
-                href={`https://www.google.com/maps?q=${settings.mapLocation.latitude},${settings.mapLocation.longitude}`}
+                href={`https://www.google.com/maps?q=${settings.mapLocation?.latitude ?? 0},${settings.mapLocation?.longitude ?? 0}`}
                 target="_blank" rel="noreferrer"
                 className="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl font-bold text-center transition-all"
               >Preview Map</a>
             </div>
           ) : (
             <textarea 
-              name="mapEmbedUrl" value={settings.mapEmbedUrl} onChange={handleChange}
+              name="mapEmbedUrl" value={settings.mapEmbedUrl || ""} onChange={handleChange}
               placeholder="Paste the iframe src URL here..."
               className="w-full p-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
             />
@@ -238,7 +268,7 @@ function SiteSettings() {
               <div key={day} className="flex flex-col gap-2">
                 <label className="text-sm font-bold text-gray-600 capitalize">{day.replace(/([A-Z])/g, ' $1')}</label>
                 <input 
-                  value={settings.openingHours[day]}
+                  value={settings.openingHours?.[day] || ""}
                   onChange={(e) => handleNestedChange("openingHours", day, e.target.value)}
                   placeholder="e.g. 9:00 AM - 6:00 PM"
                   className="p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#800000] outline-none"
@@ -252,9 +282,11 @@ function SiteSettings() {
       <div className="mt-12 pt-8 border-t-2 border-gray-50">
         <button 
           onClick={handleSave}
-          className="w-full bg-[#800000] text-white py-5 rounded-2xl text-xl font-black shadow-xl hover:shadow-[#80000044] hover:-translate-y-1 transition-all flex items-center justify-center gap-3"
+          disabled={isSaving}
+          className="w-full bg-[#800000] text-white py-5 rounded-2xl text-xl font-black shadow-xl hover:shadow-[#80000044] hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <Save size={24} /> Commit Changes
+          {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
+          {isSaving ? "Saving Changes..." : "Commit Changes"}
         </button>
       </div>
     </div>

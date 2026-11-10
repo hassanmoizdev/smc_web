@@ -12,7 +12,7 @@ import {
   Loader2, 
   ExternalLink 
 } from "lucide-react";
-import { API_URL } from "../api";
+import { API_URL, CONTENT_API, resolveMediaUrl } from "../api";
 
 function ResearchAdmin() {
   const [items, setItems] = useState([]);
@@ -27,15 +27,13 @@ function ResearchAdmin() {
     fileUrl: "",
   });
 
-  const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:5000";
-
   useEffect(() => {
     fetchResearch();
   }, []);
 
   const fetchResearch = async () => {
     try {
-      const res = await fetch(`${API_BASE}/research`);
+      const res = await fetch(CONTENT_API.RESEARCH);
       const data = await res.json();
       // Defensive check to ensure items is always an array
       setItems(Array.isArray(data) ? data : data.research || []);
@@ -67,7 +65,7 @@ function ResearchAdmin() {
     if (formData.fileUrl) dataToSend.append("fileUrl", formData.fileUrl);
 
     try {
-      const url = editingId ? `${API_BASE}/research/${editingId}` : `${API_BASE}/research`;
+      const url = editingId ? `${CONTENT_API.RESEARCH}/${editingId}` : CONTENT_API.RESEARCH;
       const method = editingId ? "PUT" : "POST";
 
       const res = await fetch(url, { method, body: dataToSend });
@@ -112,7 +110,7 @@ function ResearchAdmin() {
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this paper?")) return;
     try {
-      const res = await fetch(`${API_BASE}/research/${id}`, { method: "DELETE" });
+      const res = await fetch(`${CONTENT_API.RESEARCH}/${id}`, { method: "DELETE" });
       if (res.ok) setItems((prev) => prev.filter((i) => i._id !== id));
     } catch (err) {
       console.error("Error deleting:", err);
@@ -207,7 +205,7 @@ function ResearchAdmin() {
             {formData.fileUrl && (
               <div className="flex items-end pb-2">
                 <a 
-                  href={`${API_BASE}${formData.fileUrl}`} 
+                  href={resolveMediaUrl(formData.fileUrl)} 
                   target="_blank" 
                   rel="noreferrer"
                   className="text-[#800000] text-sm font-bold flex items-center gap-2 hover:underline"

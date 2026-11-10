@@ -51,21 +51,25 @@ router.post("/", upload.single("logo"), async (req, res) => {
       whatsapp,
       email,
       mapEmbedUrl,
+      mapLocation,
       socialLinks,
       openingHours,
     } = req.body;
 
-    if (theme) settings.theme = theme;
-    if (address) settings.address = address;
-    if (phone) settings.phone = phone;
-    if (whatsapp) settings.whatsapp = whatsapp;
-    if (email) settings.email = email;
-    if (mapEmbedUrl) settings.mapEmbedUrl = mapEmbedUrl;
+    if (theme !== undefined) settings.theme = theme;
+    if (address !== undefined) settings.address = address;
+    if (phone !== undefined) settings.phone = phone;
+    if (whatsapp !== undefined) settings.whatsapp = whatsapp;
+    if (email !== undefined) settings.email = email;
+    if (mapEmbedUrl !== undefined) settings.mapEmbedUrl = mapEmbedUrl;
 
-    if (socialLinks) {
+    if (mapLocation !== undefined) {
+      settings.mapLocation = typeof mapLocation === "string" ? JSON.parse(mapLocation) : mapLocation;
+    }
+    if (socialLinks !== undefined) {
       settings.socialLinks = typeof socialLinks === "string" ? JSON.parse(socialLinks) : socialLinks;
     }
-    if (openingHours) {
+    if (openingHours !== undefined) {
       settings.openingHours = typeof openingHours === "string" ? JSON.parse(openingHours) : openingHours;
     }
 
