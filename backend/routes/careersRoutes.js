@@ -5,6 +5,7 @@ import { uploadCareers } from "../config/cloudinary.js";
 const router = express.Router();
 
 const cpUpload = uploadCareers.fields([
+  { name: "profilePicture", maxCount: 1 },
   { name: "nocAttachment", maxCount: 1 },
   { name: "pmdcAttachment", maxCount: 1 },
 ]);
@@ -42,6 +43,7 @@ function toBool(value) {
 
 function formatRecord(record) {
   const obj = record.toObject ? record.toObject() : { ...record };
+  obj.profilePicture = normalizeMediaUrl(obj.profilePicture);
   obj.nocAttachment = normalizeMediaUrl(obj.nocAttachment);
   obj.pmdcAttachment = normalizeMediaUrl(obj.pmdcAttachment);
   return obj;
@@ -94,12 +96,13 @@ router.post("/", cpUpload, async (req, res) => {
 
     const isGovEmployee = governmentEmployee === "Yes";
     const hasPmdc = pmdcCertificate === "Yes";
+    const profilePictureUrl = fileUrl(req.files, "profilePicture");
     const nocUrl = fileUrl(req.files, "nocAttachment");
     const pmdcUrl = fileUrl(req.files, "pmdcAttachment");
 
     if (isGovEmployee && !nocUrl) {
       return res.status(400).json({
-        error: "NOC / Approval attachment is required for government employees.",
+        error: "NOC / Approval attachment and porfile is required for government employees.",
       });
     }
 
@@ -172,6 +175,7 @@ router.post("/", cpUpload, async (req, res) => {
       contactNo: contactNo.trim(),
       mailingAddress: mailingAddress.trim(),
       dateOfBirth,
+      profilePicture: profilePictureUrl,
       governmentEmployee: isGovEmployee ? "Yes" : "No",
       nocAttachment: nocUrl,
       pmdcCertificate: hasPmdc ? "Yes" : "No",

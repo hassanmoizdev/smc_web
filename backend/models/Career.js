@@ -73,6 +73,7 @@ const careerSchema = new mongoose.Schema(
     contactNo: { type: String, required: true },
     mailingAddress: { type: String, required: true },
     dateOfBirth: { type: String, required: true },
+    profilePicture: { type: String, default: "" },
     governmentEmployee: { type: String, enum: ["Yes", "No"], default: "No" },
     nocAttachment: { type: String, default: "" },
     pmdcCertificate: { type: String, enum: ["Yes", "No"], default: "No" },

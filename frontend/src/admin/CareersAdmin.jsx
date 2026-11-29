@@ -24,9 +24,8 @@ const statusBadge = (status) => {
   };
   return (
     <span
-      className={`inline-flex text-xs font-bold px-2.5 py-1 rounded-full border capitalize ${
-        map[status] || map.pending
-      }`}
+      className={`inline-flex text-xs font-bold px-2.5 py-1 rounded-full border capitalize ${map[status] || map.pending
+        }`}
     >
       {status}
     </span>
@@ -219,9 +218,22 @@ function CareersAdmin() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{selected.name}</h2>
-                <p className="text-sm text-gray-500">{selected.fatherName}</p>
+              <div className="flex items-center gap-4">
+                {selected.profilePicture ? (
+                  <img
+                    src={resolveMediaUrl(selected.profilePicture)}
+                    alt={selected.name}
+                    className="w-14 h-14 rounded-lg object-cover border border-gray-200"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-xs text-gray-400">
+                    No Photo
+                  </div>
+                )}
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">{selected.name}</h2>
+                  <p className="text-sm text-gray-500">{selected.fatherName}</p>
+                </div>
               </div>
               <button
                 onClick={() => setSelected(null)}
@@ -385,11 +397,10 @@ function CareersAdmin() {
                       key={s}
                       disabled={updating || selected.status === s}
                       onClick={() => updateStatus(selected._id, s)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize border ${
-                        selected.status === s
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize border ${selected.status === s
                           ? "bg-[#800000] text-white border-[#800000]"
                           : "bg-white text-gray-700 border-gray-200 hover:border-[#800000]"
-                      } disabled:opacity-50`}
+                        } disabled:opacity-50`}
                     >
                       {s}
                     </button>

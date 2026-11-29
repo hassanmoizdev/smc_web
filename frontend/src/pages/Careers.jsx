@@ -41,6 +41,7 @@ const initialForm = {
   contactNo: "",
   mailingAddress: "",
   dateOfBirth: "",
+  profilePicture: null,
   governmentEmployee: "No",
   nocAttachment: null,
   pmdcCertificate: "No",
@@ -80,7 +81,8 @@ const Careers = () => {
   const [captchaCode, setCaptchaCode] = useState("");
   const [captchaInput, setCaptchaInput] = useState("");
   const [captchaError, setCaptchaError] = useState("");
-
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [submittedApp, setSubmittedApp] = useState(null);
   const generateNewCaptcha = useCallback(() => {
     // Alphanumeric pool excluding easily confused characters (0, O, 1, I, l)
     const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -99,10 +101,14 @@ const Careers = () => {
   }, [generateNewCaptcha]);
 
 
-  const handleChange = (e) => {
+const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
     if (type === "file") {
-      setFormData((prev) => ({ ...prev, [name]: files[0] || null }));
+      const file = files[0] || null;
+      setFormData((prev) => ({ ...prev, [name]: file }));
+      if (name === "profilePicture") {
+        setPhotoPreview(file ? URL.createObjectURL(file) : "");
+      }
     } else if (type === "checkbox") {
       setFormData((prev) => ({ ...prev, [name]: checked }));
     } else {
@@ -233,7 +239,9 @@ const Careers = () => {
 
     if (formData.nocAttachment) data.append("nocAttachment", formData.nocAttachment);
     if (formData.pmdcAttachment) data.append("pmdcAttachment", formData.pmdcAttachment);
-
+    if (formData.profilePicture) {
+      data.append("profilePicture", formData.profilePicture);
+    }
     try {
       const response = await fetch(CONTENT_API.CAREERS, {
         method: "POST",
@@ -242,11 +250,16 @@ const Careers = () => {
       const result = await response.json();
 
       if (response.ok) {
+        setSubmittedApp({
+          record: result.record,
+          photoUrl: photoPreview,
+        });
         setSubmitStatus({
           type: "success",
-          message: "Application submitted successfully. We will contact you soon.",
+          message: "Application submitted successfully.",
         });
         setFormData(initialForm);
+        setPhotoPreview("");
         document.querySelectorAll('input[type="file"]').forEach((input) => {
           input.value = "";
         });
@@ -267,6 +280,140 @@ const Careers = () => {
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDownloadPdf = () => {
+    if (!submittedApp?.record) return;
+    const r = submittedApp.record;
+    const photo = submittedApp.photoUrl || "";
+
+    const renderRows = (items, cols) =>
+      items?.length
+        ? items
+            .map(
+              (item) =>
+                `<tr>${cols.map((c) => `<td>${item[c] || "—"}</td>`).join("")}</tr>`
+            )
+            .join("")
+        : `<tr><td colspan="${cols.length}" style="text-align:center;color:#777;">None</td></tr>`;
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Job Application - ${r.name}</title>
+          <style>
+            @page { size: A4; margin: 15mm; }
+            body { font-family: Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.5; }
+            .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #8b0000; padding-bottom: 12px; margin-bottom: 16px; }
+            .header h1 { margin: 0; color: #8b0000; font-size: 20px; }
+            .header p { margin: 2px 0 0; color: #444; font-size: 12px; }
+            .photo-box { width: 105px; height: 125px; border: 1px solid #999; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #777; overflow: hidden; }
+            .photo-box img { width: 100%; height: 100%; object-fit: cover; }
+            h2 { color: #8b0000; font-size: 14px; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin: 16px 0 8px; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+            th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; font-size: 11.5px; }
+            th { background: #f5f5f5; font-weight: bold; }
+            .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+            .notice { margin-top: 18px; padding: 10px; background: #fff8f8; border: 1px solid #8b0000; font-size: 11.5px; }
+            .signature-section { margin-top: 45px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .sig-line { width: 220px; border-top: 1px solid #111; text-align: center; padding-top: 6px; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h1>Sargodha Medical College</h1>
+              <p>Job Application Form</p>
+              <p><strong>Application ID:</strong> ${r._id || "—"}</p>
+            </div>
+            <div class="photo-box">
+              ${photo ? `<img src="${photo}" alt="Applicant Photo" />` : "Passport Photo"}
+            </div>
+          </div>
+
+          <h2>Personal Information</h2>
+          <div class="info-grid">
+            <div><strong>Name:</strong> ${r.name}</div>
+            <div><strong>Father's Name:</strong> ${r.fatherName}</div>
+            <div><strong>CNIC No.:</strong> ${r.cnic}</div>
+            <div><strong>Contact No.:</strong> ${r.contactNo}</div>
+            <div><strong>Date of Birth:</strong> ${r.dateOfBirth}</div>
+            <div><strong>Government Employee:</strong> ${r.governmentEmployee}</div>
+            <div><strong>PM&DC Certificate:</strong> ${r.pmdcCertificate}</div>
+            <div><strong>Hafiz-e-Quran:</strong> ${r.hifzEQuran ? "Yes" : "No"}</div>
+            <div style="grid-column: span 2;"><strong>Mailing Address:</strong> ${r.mailingAddress}</div>
+            ${
+              r.exServiceMan === "Yes"
+                ? `<div style="grid-column: span 2;"><strong>Ex-Service Man:</strong> Yes (${r.exServiceFrom || "—"} to ${r.exServiceTo || "—"})</div>`
+                : ""
+            }
+          </div>
+
+          <h2>Educational Background</h2>
+          <table>
+            <thead>
+              <tr><th>Level</th><th>Total Marks</th><th>Marks Obtained</th><th>Division</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Matric</td><td>${r.education?.matric?.totalMarks || "—"}</td><td>${r.education?.matric?.marksObtained || "—"}</td><td>${r.education?.matric?.division || "—"}</td></tr>
+              <tr><td>Intermediate</td><td>${r.education?.intermediate?.totalMarks || "—"}</td><td>${r.education?.intermediate?.marksObtained || "—"}</td><td>${r.education?.intermediate?.division || "—"}</td></tr>
+              <tr><td>MBBS</td><td>${r.education?.mbbs?.totalMarks || "—"}</td><td>${r.education?.mbbs?.marksObtained || "—"}</td><td>${r.education?.mbbs?.division || "—"}</td></tr>
+            </tbody>
+          </table>
+
+          ${
+            r.education?.postgraduate?.length
+              ? `<h2>Postgraduate Qualifications</h2>
+                 <table>
+                   <thead><tr><th>Type</th><th>Degree Name</th><th>Passing Year</th><th>Institute</th></tr></thead>
+                   <tbody>${renderRows(r.education.postgraduate, ["pgType", "degreeName", "passingYear", "institute"])}</tbody>
+                 </table>`
+              : ""
+          }
+
+          <h2>Teaching Experience</h2>
+          <table>
+            <thead><tr><th>Designation</th><th>Department / Institute</th><th>From</th><th>To</th></tr></thead>
+            <tbody>${renderRows(r.teachingExperience, ["designation", "departmentInstitute", "from", "to"])}</tbody>
+          </table>
+
+          <h2>Practical Experience</h2>
+          <table>
+            <thead><tr><th>Designation</th><th>Department / Institute</th><th>From</th><th>To</th></tr></thead>
+            <tbody>${renderRows(r.practicalExperience, ["designation", "departmentInstitute", "from", "to"])}</tbody>
+          </table>
+
+          <h2>Research Papers</h2>
+          <table>
+            <thead><tr><th>Title</th><th>Journal Name</th></tr></thead>
+            <tbody>${renderRows(r.researchPapers, ["title", "journalName"])}</tbody>
+          </table>
+
+          <div class="notice">
+            <strong>Important Instruction:</strong> Please print this downloaded application form, sign it below, and send it <strong>by post</strong> along with <strong>attested copies of all supporting documents</strong> to Sargodha Medical College.
+          </div>
+
+          <div class="signature-section">
+            <div class="sig-line">Date</div>
+            <div class="sig-line">Applicant's Signature</div>
+          </div>
+
+          <script>
+            window.onload = function() {
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
     }
   };
 
@@ -525,7 +672,26 @@ const Careers = () => {
                 </div>
               </div>
             </div>
-
+<div>
+  <label className={labelClass}>
+    Passport Size Picture{" "}
+    <span className="text-gray-500 font-normal">(JPG / PNG)</span>
+  </label>
+  <input
+    type="file"
+    name="profilePicture"
+    accept="image/*"
+    onChange={handleChange}
+    className={fileClass}
+  />
+  {photoPreview && (
+    <img
+      src={photoPreview}
+      alt="Preview"
+      className="mt-2 w-24 h-28 object-cover rounded border border-gray-300"
+    />
+  )}
+</div>
             {/* Government Employee */}
             <div>
               <h2 className={sectionTitle}>Government Employee</h2>
@@ -1051,6 +1217,25 @@ const Careers = () => {
                 {isSubmitting ? "Submitting..." : "Submit Application"}
               </button>
             </div>
+            {submittedApp && (
+  <div className="w-full p-5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 space-y-3">
+    <p className="font-semibold text-base">
+      Next Step — Required for Application Completion:
+    </p>
+    <p className="text-sm leading-relaxed">
+      Please download your completed application form as a PDF, print and sign it
+      at the bottom, and send it <strong>by post at the address of Sargodha Medical Collage, Fasialbad Road Sargodha</strong> along with{" "}
+      <strong>attested copies of your supporting documents</strong>.
+    </p>
+    <button
+      type="button"
+      onClick={handleDownloadPdf}
+      className="inline-flex items-center gap-2 bg-[#8b0000] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors"
+    >
+      Download Application Form (PDF)
+    </button>
+  </div>
+)}
           </form>
         </div>
       </div>

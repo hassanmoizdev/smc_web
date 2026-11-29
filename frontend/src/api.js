@@ -1,6 +1,6 @@
 // Base URL for API endpoints
-export const API_BASE_URL = process.env.REACT_APP_API_URL || "https://smc.switch2itech.cloud/api";
-export const API_URL = process.env.REACT_APP_BACKEND_URL || 'https://smc.switch2itech.cloud';
+export const API_BASE_URL = process.env.REACT_APP_API_URL || "https://smc-backend-vx2xfw-36d871-72-61-125-68.sslip.io/api";
+export const API_URL = process.env.REACT_APP_BACKEND_URL || 'https://';
 // export const API_BASE_URL = 'http://localhost:5001/api';
 // export const API_URL = 'http://localhost:5001';
 // Auth related endpoints
