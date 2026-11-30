@@ -1,10 +1,67 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Captcha from "../components/Captcha";
 import { Helmet } from "react-helmet-async";
 import { CONTENT_API } from "../api";
 import { FaShieldAlt } from "react-icons/fa";
+
+const CAREER_JOBS = [
+  {
+    srNo: 1,
+    title: "Professor of Orthopedics",
+    bps: "20",
+    posts: 1,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Orthopedics (or General Surgery with 3 yrs post-graduation practical experience in Orthopedics), plus 3 yrs teaching experience as Associate Professor (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
+  },
+  {
+    srNo: 2,
+    title: "Professor of Neurosurgery",
+    bps: "20",
+    posts: 1,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Neurosurgery (or General Surgery with 3 yrs post-graduation practical experience in Neurosurgery), plus 3 yrs teaching experience as Associate Professor (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
+  },
+  {
+    srNo: 3,
+    title: "Professor of Physiology",
+    bps: "20",
+    posts: 1,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with D.Sc./Ph.D./M.D./M.Phil. (Pak) or equivalent in Physiology, plus 3 yrs teaching experience as Associate Professor in basic specialties (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
+  },
+  {
+    srNo: 4,
+    title: "Associate Professor of Nephrology",
+    bps: "19",
+    posts: 1,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Nephrology (or Medicine with 3 yrs post-graduation practical experience in Nephrology), plus 5 yrs teaching experience as Assistant Professor Nephrology with at least 3 published research papers.",
+  },
+  {
+    srNo: 5,
+    title: "Associate Professor of Obs & Gynae",
+    bps: "19",
+    posts: 2,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Obs & Gynae (or General Surgery/Medicine with 3 yrs post-graduation practical experience in Obs & Gynae), plus 5 yrs teaching experience as Assistant Professor with at least 3 published research papers.",
+  },
+  {
+    srNo: 6,
+    title: "Associate Professor of Paediatric Medicine",
+    bps: "19",
+    posts: 1,
+    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
+    qualification:
+      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Paediatric Medicine (or Medicine with 3 yrs post-graduation practical experience in Paediatric Medicine), plus 5 yrs teaching experience as Assistant Professor Pediatrics with 3 published research papers.",
+  },
+];
 
 
 const emptyMarks = () => ({ totalMarks: "", marksObtained: "", division: "" });
@@ -35,6 +92,7 @@ const emptyExperience = () => ({
 const emptyPaper = () => ({ title: "", journalName: "" });
 
 const initialForm = {
+  appliedPost: "",
   name: "",
   fatherName: "",
   cnic: "",
@@ -83,6 +141,13 @@ const Careers = () => {
   const [captchaError, setCaptchaError] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
   const [submittedApp, setSubmittedApp] = useState(null);
+  const [expandedJob, setExpandedJob] = useState(null);
+  const formRef = useRef(null);
+
+  const handleSelectJob = (jobTitle) => {
+    setFormData((prev) => ({ ...prev, appliedPost: jobTitle }));
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const generateNewCaptcha = useCallback(() => {
     // Alphanumeric pool excluding easily confused characters (0, O, 1, I, l)
     const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -101,6 +166,13 @@ const Careers = () => {
   }, [generateNewCaptcha]);
 
 
+const formatCnicInput = (value) => {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 13);
+  if (digits.length <= 5) return digits;
+  if (digits.length <= 12) return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+  return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
+};
+
 const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
     if (type === "file") {
@@ -111,6 +183,8 @@ const handleChange = (e) => {
       }
     } else if (type === "checkbox") {
       setFormData((prev) => ({ ...prev, [name]: checked }));
+    } else if (name === "cnic") {
+      setFormData((prev) => ({ ...prev, cnic: formatCnicInput(value) }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
@@ -159,6 +233,24 @@ const handleChange = (e) => {
     setSubmitStatus({ type: "", message: "" });
     setCaptchaError("");
 
+    if (!formData.appliedPost) {
+      setSubmitStatus({
+        type: "error",
+        message: "Please select a post from the available positions before submitting.",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (formData.cnic.replace(/\D/g, "").length !== 13) {
+      setSubmitStatus({
+        type: "error",
+        message: "Please enter a valid 13-digit CNIC (e.g., 38405-3646987-7).",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
     if (!captchaInput.trim()) {
       setCaptchaError("Please enter the verification code.");
       setSubmitStatus({
@@ -200,6 +292,7 @@ const handleChange = (e) => {
     }
 
     const data = new FormData();
+    data.append("appliedPost", formData.appliedPost);
     data.append("name", formData.name);
     data.append("fatherName", formData.fatherName);
     data.append("cnic", formData.cnic);
@@ -251,7 +344,10 @@ const handleChange = (e) => {
 
       if (response.ok) {
         setSubmittedApp({
-          record: result.record,
+          record: {
+            ...result.record,
+            appliedPost: result.record?.appliedPost || formData.appliedPost,
+          },
           photoUrl: photoPreview,
         });
         setSubmitStatus({
@@ -326,6 +422,7 @@ const handleChange = (e) => {
             <div>
               <h1>Sargodha Medical College</h1>
               <p>Job Application Form</p>
+              <p><strong>Applied Post:</strong> ${r.appliedPost || "—"}</p>
               <p><strong>Application ID:</strong> ${r._id || "—"}</p>
             </div>
             <div class="photo-box">
@@ -584,17 +681,130 @@ const handleChange = (e) => {
       <Header />
 
       <div className="bg-gray-50 min-h-screen py-10 px-4 md:px-0">
-        <div className="max-w-4xl mx-auto bg-white shadow-xl flex flex-col rounded-lg overflow-hidden border border-gray-100">
-          <div className="bg-[#8b0000] text-white py-6 px-8 text-center">
-            <h1 className="text-3xl font-bold font-serif tracking-wide">
-              Job Application Form
+        {/* Available Career Positions */}
+        <div className="max-w-4xl mx-auto mb-8 bg-white shadow-xl rounded-lg overflow-hidden border border-gray-100">
+          <div className="bg-[#8b0000] text-white py-6 px-8">
+            <h1 className="text-2xl md:text-3xl font-bold font-serif tracking-wide">
+              Teaching Faculty — Career Opportunities
             </h1>
+            <p className="mt-2 text-sm opacity-90">
+              Sargodha Medical College, Sargodha — Institution-specific, non-transferable contract recruitment (3 years, extendable).
+            </p>
+            <p className="mt-2 text-xs bg-white/15 inline-block px-3 py-1 rounded">
+              Important: One CNIC can only be used to apply for one post. Select a position below to apply.
+            </p>
+          </div>
+
+          <div className="p-6 space-y-4">
+            {CAREER_JOBS.map((job) => {
+              const isSelected = formData.appliedPost === job.title;
+              const isExpanded = expandedJob === job.srNo;
+              return (
+                <div
+                  key={job.srNo}
+                  className={`border rounded-lg p-4 transition-all ${
+                    isSelected
+                      ? "border-[#8b0000] bg-red-50/40 ring-1 ring-[#8b0000]"
+                      : "border-gray-200 bg-white hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-700">
+                          Sr. {job.srNo}
+                        </span>
+                        <h2 className="text-lg font-bold text-gray-900">
+                          {job.title}
+                        </h2>
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#8b0000]/10 text-[#8b0000]">
+                          BPS-{job.bps}
+                        </span>
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Posts: {job.posts}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1">
+                        <strong>Age Limit:</strong> {job.ageLimit}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedJob(isExpanded ? null : job.srNo)
+                        }
+                        className="text-xs font-semibold px-3 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+                      >
+                        {isExpanded ? "Hide Eligibility" : "View Eligibility"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectJob(job.title)}
+                        className={`text-xs font-semibold px-4 py-2 rounded-md transition-colors ${
+                          isSelected
+                            ? "bg-green-700 text-white"
+                            : "bg-[#8b0000] text-white hover:bg-[#6b0000]"
+                        }`}
+                      >
+                        {isSelected ? "Selected ✓" : "Select & Apply"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-700 leading-relaxed">
+                      <strong>Qualification / Experience / Research:</strong>{" "}
+                      {job.qualification}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          ref={formRef}
+          className="max-w-4xl mx-auto bg-white shadow-xl flex flex-col rounded-lg overflow-hidden border border-gray-100"
+        >
+          <div className="bg-[#8b0000] text-white py-6 px-8 text-center">
+            <h2 className="text-3xl font-bold font-serif tracking-wide">
+              Job Application Form
+            </h2>
             <p className="mt-2 text-sm opacity-90">
               Sargodha Medical College — Careers
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="p-8 space-y-8">
+            {/* Post Selection */}
+            <div>
+              <h2 className={sectionTitle}>Position Applied For</h2>
+              <div>
+                <label className={labelClass}>Select Post *</label>
+                <select
+                  name="appliedPost"
+                  required
+                  value={formData.appliedPost}
+                  onChange={handleChange}
+                  className={inputClass}
+                >
+                  <option value="">-- Select a Post --</option>
+                  {CAREER_JOBS.map((job) => (
+                    <option key={job.srNo} value={job.title}>
+                      {job.srNo}. {job.title} (BPS-{job.bps} — {job.posts}{" "}
+                      {job.posts === 1 ? "Post" : "Posts"})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Note: You may apply for only one post per CNIC.
+                </p>
+              </div>
+            </div>
+
             {/* Personal Information */}
             <div>
               <h2 className={sectionTitle}>Personal Information</h2>
@@ -628,12 +838,19 @@ const handleChange = (e) => {
                   <input
                     type="text"
                     name="cnic"
+                    inputMode="numeric"
+                    maxLength={15}
+                    pattern="\d{5}-\d{7}-\d"
+                    title="Enter 13-digit CNIC (e.g., 38405-3646987-7)"
                     required
                     value={formData.cnic}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="XXXXX-XXXXXXX-X"
+                    placeholder="38405-3646987-7"
                   />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Unique per applicant (1 application per CNIC).
+                  </p>
                 </div>
                 <div>
                   <label className={labelClass}>Contact No. *</label>

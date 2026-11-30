@@ -41,6 +41,28 @@ function toBool(value) {
   return value === true || value === "true" || value === "Yes" || value === "on" || value === "1";
 }
 
+const AVAILABLE_POSTS = [
+  "Professor of Orthopedics",
+  "Professor of Neurosurgery",
+  "Professor of Physiology",
+  "Associate Professor of Nephrology",
+  "Associate Professor of Obs & Gynae",
+  "Associate Professor of Paediatric Medicine",
+];
+
+function normalizeCnic(value) {
+  const raw = String(value || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 13) {
+    return {
+      formatted: `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`,
+      digits,
+      raw,
+    };
+  }
+  return { formatted: raw, digits, raw };
+}
+
 function formatRecord(record) {
   const obj = record.toObject ? record.toObject() : { ...record };
   obj.profilePicture = normalizeMediaUrl(obj.profilePicture);
@@ -52,6 +74,7 @@ function formatRecord(record) {
 router.post("/", cpUpload, async (req, res) => {
   try {
     const {
+      appliedPost,
       name,
       fatherName,
       cnic,
@@ -82,9 +105,29 @@ router.post("/", cpUpload, async (req, res) => {
       exServiceTo,
     } = req.body;
 
+    if (!appliedPost?.trim() || !AVAILABLE_POSTS.includes(appliedPost.trim())) {
+      return res.status(400).json({
+        error: "Please select a valid post to apply for.",
+      });
+    }
+
     if (!name?.trim() || !fatherName?.trim() || !cnic?.trim() || !contactNo?.trim()) {
       return res.status(400).json({
         error: "Name, Father's Name, CNIC, and Contact No. are required.",
+      });
+    }
+
+    const cnicInfo = normalizeCnic(cnic);
+    const cnicCandidates = [cnicInfo.formatted, cnicInfo.raw];
+    if (cnicInfo.digits.length === 13) {
+      cnicCandidates.push(cnicInfo.digits);
+    }
+    const existingCnic = await Career.findOne({
+      cnic: { $in: [...new Set(cnicCandidates)] },
+    });
+    if (existingCnic) {
+      return res.status(409).json({
+        error: `An application with CNIC ${cnicInfo.formatted} has already been submitted (for ${existingCnic.appliedPost || "a post"}). Only one application per CNIC is allowed.`,
       });
     }
 
@@ -169,9 +212,10 @@ router.post("/", cpUpload, async (req, res) => {
       }));
 
     const newApplication = new Career({
+      appliedPost: appliedPost.trim(),
       name: name.trim(),
       fatherName: fatherName.trim(),
-      cnic: cnic.trim(),
+      cnic: cnicInfo.formatted,
       contactNo: contactNo.trim(),
       mailingAddress: mailingAddress.trim(),
       dateOfBirth,
@@ -219,6 +263,11 @@ router.post("/", cpUpload, async (req, res) => {
     });
   } catch (error) {
     console.error("Error submitting career application:", error);
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        error: "An application with this CNIC has already been submitted. Only one application per CNIC is allowed.",
+      });
+    }
     res.status(500).json({
       error: "An error occurred while submitting the application. Please try again.",
     });

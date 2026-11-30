@@ -79,6 +79,7 @@ function CareersAdmin() {
     return records.filter(
       (r) =>
         r.name?.toLowerCase().includes(q) ||
+        r.appliedPost?.toLowerCase().includes(q) ||
         r.cnic?.toLowerCase().includes(q) ||
         r.contactNo?.toLowerCase().includes(q) ||
         r.status?.toLowerCase().includes(q)
@@ -145,7 +146,7 @@ function CareersAdmin() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, CNIC, contact, status..."
+          placeholder="Search by name, post, CNIC, contact, status..."
           className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-[#800000] focus:border-[#800000]"
         />
       </div>
@@ -163,6 +164,7 @@ function CareersAdmin() {
               <thead className="bg-gray-50 text-left text-gray-500">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Name</th>
+                  <th className="px-4 py-3 font-semibold">Applied Post</th>
                   <th className="px-4 py-3 font-semibold">CNIC</th>
                   <th className="px-4 py-3 font-semibold">Contact</th>
                   <th className="px-4 py-3 font-semibold">Govt Emp</th>
@@ -174,6 +176,7 @@ function CareersAdmin() {
                 {filtered.map((r) => (
                   <tr key={r._id} className="border-t border-gray-100 hover:bg-gray-50/80">
                     <td className="px-4 py-3 font-medium text-gray-900">{r.name}</td>
+                    <td className="px-4 py-3 text-gray-700 font-medium">{r.appliedPost || "—"}</td>
                     <td className="px-4 py-3 text-gray-600">{r.cnic}</td>
                     <td className="px-4 py-3 text-gray-600">{r.contactNo}</td>
                     <td className="px-4 py-3">
@@ -245,6 +248,10 @@ function CareersAdmin() {
 
             <div className="p-6 space-y-6 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <p className="text-gray-500">Applied Post</p>
+                  <p className="font-semibold text-[#800000]">{selected.appliedPost || "—"}</p>
+                </div>
                 <div>
                   <p className="text-gray-500">CNIC</p>
                   <p className="font-semibold">{selected.cnic}</p>

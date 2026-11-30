@@ -67,9 +67,10 @@ const postgraduateSchema = new mongoose.Schema(
 
 const careerSchema = new mongoose.Schema(
   {
+    appliedPost: { type: String, required: true, trim: true },
     name: { type: String, required: true },
     fatherName: { type: String, required: true },
-    cnic: { type: String, required: true },
+    cnic: { type: String, required: true, unique: true, trim: true },
     contactNo: { type: String, required: true },
     mailingAddress: { type: String, required: true },
     dateOfBirth: { type: String, required: true },
