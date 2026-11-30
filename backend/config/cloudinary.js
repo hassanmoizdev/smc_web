@@ -1,15 +1,18 @@
 import { v2 as cloudinary } from 'cloudinary';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import multer from 'multer';
+import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+dotenv.config();
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Check if we should use Cloudinary
-const USE_CLOUDINARY = false;
+// Respect USE_CLOUDINARY env var (enabled in production)
+const USE_CLOUDINARY = process.env.USE_CLOUDINARY === 'true';
 
 // Configure Cloudinary only if needed
 if (USE_CLOUDINARY) {
@@ -45,12 +48,20 @@ const createLocalStorage = (folder) => {
 const createCloudinaryStorage = (folder, allowedFormats = ['jpg', 'jpeg', 'png', 'gif', 'webp']) => {
   return new CloudinaryStorage({
     cloudinary: cloudinary,
-    params: {
-      folder: `sihs/${folder}`,
-      allowed_formats: allowedFormats,
-      transformation: folder === 'logos'
-        ? [{ width: 500, height: 500, crop: 'limit' }]
-        : [{ width: 1200, height: 800, crop: 'limit' }],
+    params: async (req, file) => {
+      const isImage = file?.mimetype?.startsWith('image/');
+      const baseParams = {
+        folder: `sihs/${folder}`,
+        resource_type: isImage ? 'image' : 'auto',
+        allowed_formats: allowedFormats,
+      };
+      if (isImage) {
+        baseParams.transformation =
+          folder === 'logos'
+            ? [{ width: 500, height: 500, crop: 'limit' }]
+            : [{ width: 1200, height: 800, crop: 'limit' }];
+      }
+      return baseParams;
     },
   });
 };
