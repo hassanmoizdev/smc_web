@@ -3,7 +3,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Captcha from "../components/Captcha";
 import { Helmet } from "react-helmet-async";
-import { CONTENT_API } from "../api";
+import { CONTENT_API, resolveMediaUrl } from "../api";
 import { FaShieldAlt } from "react-icons/fa";
 
 const CAREER_JOBS = [
@@ -142,7 +142,38 @@ const Careers = () => {
   const [photoPreview, setPhotoPreview] = useState("");
   const [submittedApp, setSubmittedApp] = useState(null);
   const [expandedJob, setExpandedJob] = useState(null);
+  const [lookupCnic, setLookupCnic] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [lookupRecord, setLookupRecord] = useState(null);
   const formRef = useRef(null);
+
+  const handleLookupByCnic = async (e) => {
+    e.preventDefault();
+    setLookupError("");
+    setLookupRecord(null);
+    if (lookupCnic.replace(/\D/g, "").length !== 13) {
+      setLookupError("Please enter a valid 13-digit CNIC (e.g., 38405-3646987-7).");
+      return;
+    }
+    setLookupLoading(true);
+    try {
+      const res = await fetch(
+        `${CONTENT_API.CAREERS}/by-cnic/${encodeURIComponent(lookupCnic)}`
+      );
+      const result = await res.json();
+      if (res.ok && result.record) {
+        setLookupRecord(result.record);
+      } else {
+        setLookupError(result.error || "No application found for this CNIC.");
+      }
+    } catch (err) {
+      console.error("CNIC lookup error:", err);
+      setLookupError("Unable to search right now. Please try again.");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
 
   const handleSelectJob = (jobTitle) => {
     setFormData((prev) => ({ ...prev, appliedPost: jobTitle }));
@@ -347,6 +378,18 @@ const handleChange = (e) => {
           record: {
             ...result.record,
             appliedPost: result.record?.appliedPost || formData.appliedPost,
+            education: {
+              ...result.record?.education,
+              mbbs: {
+                ...result.record?.education?.mbbs,
+                years: result.record?.education?.mbbs?.years?.length
+                  ? result.record.education.mbbs.years
+                  : formData.mbbsYears,
+              },
+              otherEducation: result.record?.education?.otherEducation?.length
+                ? result.record.education.otherEducation
+                : formData.otherEducation,
+            },
           },
           photoUrl: photoPreview,
         });
@@ -379,10 +422,13 @@ const handleChange = (e) => {
     }
   };
 
-  const handleDownloadPdf = () => {
-    if (!submittedApp?.record) return;
-    const r = submittedApp.record;
-    const photo = submittedApp.photoUrl || "";
+  const handleDownloadPdf = (appOverride) => {
+    const targetApp = appOverride?.record ? appOverride : submittedApp;
+    if (!targetApp?.record) return;
+    const r = targetApp.record;
+    const photo =
+      targetApp.photoUrl ||
+      (r.profilePicture ? resolveMediaUrl(r.profilePicture) : "");
 
     const renderRows = (items, cols) =>
       items?.length
@@ -393,6 +439,29 @@ const handleChange = (e) => {
             )
             .join("")
         : `<tr><td colspan="${cols.length}" style="text-align:center;color:#777;">None</td></tr>`;
+
+    const mbbsYearsList = (r.education?.mbbs?.years || []).filter(
+      (y) =>
+        y?.totalMarks ||
+        y?.marksObtained ||
+        y?.percentage ||
+        y?.isPositionHolder
+    );
+    const mbbsYearsRows = (r.education?.mbbs?.years || [])
+      .map(
+        (y) => `<tr>
+          <td>${y.yearLabel || "—"}</td>
+          <td>${y.totalMarks || "—"}</td>
+          <td>${y.marksObtained || "—"}</td>
+          <td>${y.percentage || "—"}</td>
+          <td>${
+            y.isPositionHolder
+              ? `Yes${y.position ? ` (${y.position})` : ""}`
+              : "No"
+          }</td>
+        </tr>`
+      )
+      .join("");
 
     const html = `
       <!DOCTYPE html>
@@ -459,6 +528,28 @@ const handleChange = (e) => {
               <tr><td>MBBS</td><td>${r.education?.mbbs?.totalMarks || "—"}</td><td>${r.education?.mbbs?.marksObtained || "—"}</td><td>${r.education?.mbbs?.division || "—"}</td></tr>
             </tbody>
           </table>
+
+          ${
+            mbbsYearsList.length
+              ? `<h2>MBBS Year-Wise Marks (1st Year - 4th Year)</h2>
+                 <table>
+                   <thead>
+                     <tr><th>Year</th><th>Total Marks</th><th>Marks Obtained</th><th>Percentage</th><th>Position Holder</th></tr>
+                   </thead>
+                   <tbody>${mbbsYearsRows}</tbody>
+                 </table>`
+              : ""
+          }
+
+          ${
+            r.education?.otherEducation?.length
+              ? `<h2>Other Education</h2>
+                 <table>
+                   <thead><tr><th>Degree Name</th><th>Passing Year</th></tr></thead>
+                   <tbody>${renderRows(r.education.otherEducation, ["degreeName", "passingYear"])}</tbody>
+                 </table>`
+              : ""
+          }
 
           ${
             r.education?.postgraduate?.length
@@ -763,6 +854,71 @@ const handleChange = (e) => {
               );
             })}
           </div>
+        </div>
+
+        {/* Print / Download Submitted Application by CNIC */}
+        <div className="max-w-4xl mx-auto mb-8 bg-white shadow-md rounded-lg overflow-hidden border border-gray-200 p-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="flex-1">
+              <h2 className="text-lg font-bold text-[#8b0000]">
+                Already Applied? Print / Download Your Application
+              </h2>
+              <p className="text-xs text-gray-600 mt-1">
+                Forgot to print your submitted application form? Enter your 13-digit CNIC below to retrieve and print it.
+              </p>
+            </div>
+            <form
+              onSubmit={handleLookupByCnic}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto"
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={15}
+                value={lookupCnic}
+                onChange={(e) => setLookupCnic(formatCnicInput(e.target.value))}
+                placeholder="38405-3646987-7"
+                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-[#8b0000] focus:border-[#8b0000] sm:w-52"
+              />
+              <button
+                type="submit"
+                disabled={lookupLoading}
+                className="bg-[#8b0000] text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors disabled:bg-gray-400"
+              >
+                {lookupLoading ? "Searching..." : "Find Application"}
+              </button>
+            </form>
+          </div>
+
+          {lookupError && (
+            <div className="mt-3 p-3 rounded-md text-sm bg-red-50 text-red-700 border border-red-200">
+              {lookupError}
+            </div>
+          )}
+
+          {lookupRecord && (
+            <div className="mt-4 p-4 rounded-lg bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-sm text-amber-950 space-y-1">
+                <p>
+                  <strong>Applicant Name:</strong> {lookupRecord.name}
+                </p>
+                <p>
+                  <strong>Applied Post:</strong> {lookupRecord.appliedPost || "—"}
+                </p>
+                <p>
+                  <strong>CNIC:</strong> {lookupRecord.cnic} &nbsp;|&nbsp;{" "}
+                  <strong>Application ID:</strong> {lookupRecord._id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf({ record: lookupRecord })}
+                className="inline-flex items-center justify-center gap-2 bg-[#8b0000] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors shrink-0"
+              >
+                Print / Download PDF
+              </button>
+            </div>
+          )}
         </div>
 
         <div

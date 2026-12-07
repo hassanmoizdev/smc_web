@@ -11,7 +11,7 @@ import OurLocation from "../components/OurLocation";
 import Header from "../components/Header";
 import OurVisionAndMission from "../components/OurVisionAndMission";
 import LearningOutcomes from "../components/LearningOutcomes";
-import AdvertisementModal from "../components/AdvertisementModal";
+import JobsAnnouncementModal from "../components/JobsAnnouncementModal";
 
 function Home() {
   return (
@@ -19,7 +19,7 @@ function Home() {
       <Helmet>
         <title>Home - SMC</title>
       </Helmet>
-      <AdvertisementModal />
+      <JobsAnnouncementModal />
       <Header />
       <Slidshow />
       <WhySection />

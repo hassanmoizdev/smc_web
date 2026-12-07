@@ -63,6 +63,18 @@ function normalizeCnic(value) {
   return { formatted: raw, digits, raw };
 }
 
+async function findCareerByCnic(cnic) {
+  const cnicInfo = normalizeCnic(cnic);
+  const cnicCandidates = [cnicInfo.formatted, cnicInfo.raw].filter(Boolean);
+  if (cnicInfo.digits.length === 13) {
+    cnicCandidates.push(cnicInfo.digits);
+  }
+  const record = await Career.findOne({
+    cnic: { $in: [...new Set(cnicCandidates)] },
+  });
+  return { cnicInfo, record };
+}
+
 function formatRecord(record) {
   const obj = record.toObject ? record.toObject() : { ...record };
   obj.profilePicture = normalizeMediaUrl(obj.profilePicture);
@@ -117,14 +129,7 @@ router.post("/", cpUpload, async (req, res) => {
       });
     }
 
-    const cnicInfo = normalizeCnic(cnic);
-    const cnicCandidates = [cnicInfo.formatted, cnicInfo.raw];
-    if (cnicInfo.digits.length === 13) {
-      cnicCandidates.push(cnicInfo.digits);
-    }
-    const existingCnic = await Career.findOne({
-      cnic: { $in: [...new Set(cnicCandidates)] },
-    });
+    const { cnicInfo, record: existingCnic } = await findCareerByCnic(cnic);
     if (existingCnic) {
       return res.status(409).json({
         error: `An application with CNIC ${cnicInfo.formatted} has already been submitted (for ${existingCnic.appliedPost || "a post"}). Only one application per CNIC is allowed.`,
@@ -281,6 +286,26 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error("Error fetching career applications:", error);
     res.status(500).json({ error: "Failed to fetch applications" });
+  }
+});
+
+router.get("/by-cnic/:cnic", async (req, res) => {
+  try {
+    const { cnicInfo, record } = await findCareerByCnic(req.params.cnic);
+    if (cnicInfo.digits.length !== 13) {
+      return res.status(400).json({
+        error: "Please enter a valid 13-digit CNIC (e.g., 38405-3646987-7).",
+      });
+    }
+    if (!record) {
+      return res.status(404).json({
+        error: "No application found for this CNIC.",
+      });
+    }
+    res.status(200).json({ record: formatRecord(record) });
+  } catch (error) {
+    console.error("Error looking up career application by CNIC:", error);
+    res.status(500).json({ error: "Failed to look up application by CNIC." });
   }
 });
 
