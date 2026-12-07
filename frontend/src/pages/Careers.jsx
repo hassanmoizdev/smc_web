@@ -78,6 +78,7 @@ const MBBS_YEAR_LABELS = [
   "2nd Year",
   "3rd Year",
   "4th Year",
+  "5th Year",
 ];
 const emptyOtherEducation = () => ({
   degreeName: "",
@@ -102,7 +103,7 @@ const initialForm = {
   profilePicture: null,
   governmentEmployee: "No",
   nocAttachment: null,
-  pmdcCertificate: "No",
+  pmdcCertificate: "Yes",
   pmdcAttachment: null,
   matric: emptyMarks(),
   intermediate: emptyMarks(),
@@ -140,6 +141,11 @@ const Careers = () => {
   const [captchaInput, setCaptchaInput] = useState("");
   const [captchaError, setCaptchaError] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
+  const [fileErrors, setFileErrors] = useState({
+    profilePicture: "",
+    nocAttachment: "",
+    pmdcAttachment: "",
+  });
   const [submittedApp, setSubmittedApp] = useState(null);
   const [expandedJob, setExpandedJob] = useState(null);
   const [lookupCnic, setLookupCnic] = useState("");
@@ -204,10 +210,51 @@ const formatCnicInput = (value) => {
   return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
 };
 
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"];
+const ALLOWED_DOC_EXTS = ["jpg", "jpeg", "png", "webp", "pdf"];
+
+const validateUploadedFile = (file, { allowPdf = false, label = "File" } = {}) => {
+  if (!file) return "";
+  const ext = file.name?.split(".").pop()?.toLowerCase() || "";
+  const allowedExts = allowPdf ? ALLOWED_DOC_EXTS : ALLOWED_IMAGE_EXTS;
+  const isImageMime = file.type?.startsWith("image/");
+  const isPdfMime = file.type === "application/pdf";
+  const validType =
+    allowedExts.includes(ext) ||
+    (allowPdf ? isImageMime || isPdfMime : isImageMime);
+
+  if (!validType) {
+    return allowPdf
+      ? `${label} must be a PDF or Image (JPG, PNG, WEBP).`
+      : `${label} must be an Image (JPG, PNG, WEBP).`;
+  }
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    return `${label} must not exceed 5 MB.`;
+  }
+  return "";
+};
+
 const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
     if (type === "file") {
       const file = files[0] || null;
+      const allowPdf = name === "nocAttachment" || name === "pmdcAttachment";
+      const label =
+        name === "profilePicture"
+          ? "Passport Size Picture"
+          : name === "nocAttachment"
+          ? "NOC Attachment"
+          : "PM&DC Certificate";
+      const errMsg = validateUploadedFile(file, { allowPdf, label });
+      if (errMsg) {
+        e.target.value = "";
+        setFileErrors((prev) => ({ ...prev, [name]: errMsg }));
+        setFormData((prev) => ({ ...prev, [name]: null }));
+        if (name === "profilePicture") setPhotoPreview("");
+        return;
+      }
+      setFileErrors((prev) => ({ ...prev, [name]: "" }));
       setFormData((prev) => ({ ...prev, [name]: file }));
       if (name === "profilePicture") {
         setPhotoPreview(file ? URL.createObjectURL(file) : "");
@@ -216,6 +263,20 @@ const handleChange = (e) => {
       setFormData((prev) => ({ ...prev, [name]: checked }));
     } else if (name === "cnic") {
       setFormData((prev) => ({ ...prev, cnic: formatCnicInput(value) }));
+    } else if (name === "governmentEmployee" && value === "No") {
+      setFileErrors((prev) => ({ ...prev, nocAttachment: "" }));
+      setFormData((prev) => ({
+        ...prev,
+        governmentEmployee: "No",
+        nocAttachment: null,
+      }));
+    } else if (name === "pmdcCertificate" && value === "No") {
+      setFileErrors((prev) => ({ ...prev, pmdcAttachment: "" }));
+      setFormData((prev) => ({
+        ...prev,
+        pmdcCertificate: "No",
+        pmdcAttachment: null,
+      }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
@@ -304,7 +365,35 @@ const handleChange = (e) => {
     }
 
 
+    if (!formData.profilePicture) {
+      setFileErrors((prev) => ({
+        ...prev,
+        profilePicture: "Passport Size Picture is required.",
+      }));
+      setSubmitStatus({
+        type: "error",
+        message: "Please upload your Passport Size Picture (JPG, PNG, or WEBP).",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
+    const photoErr = validateUploadedFile(formData.profilePicture, {
+      allowPdf: false,
+      label: "Passport Size Picture",
+    });
+    if (photoErr) {
+      setFileErrors((prev) => ({ ...prev, profilePicture: photoErr }));
+      setSubmitStatus({ type: "error", message: photoErr });
+      setIsSubmitting(false);
+      return;
+    }
+
     if (formData.governmentEmployee === "Yes" && !formData.nocAttachment) {
+      setFileErrors((prev) => ({
+        ...prev,
+        nocAttachment: "NOC / Approval attachment is required for government employees.",
+      }));
       setSubmitStatus({
         type: "error",
         message: "Please upload NOC / Approval for government employees.",
@@ -313,13 +402,43 @@ const handleChange = (e) => {
       return;
     }
 
+    if (formData.governmentEmployee === "Yes") {
+      const nocErr = validateUploadedFile(formData.nocAttachment, {
+        allowPdf: true,
+        label: "NOC Attachment",
+      });
+      if (nocErr) {
+        setFileErrors((prev) => ({ ...prev, nocAttachment: nocErr }));
+        setSubmitStatus({ type: "error", message: nocErr });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     if (formData.pmdcCertificate === "Yes" && !formData.pmdcAttachment) {
+      setFileErrors((prev) => ({
+        ...prev,
+        pmdcAttachment: "PM&DC Experience / Eligibility Certificate upload is required.",
+      }));
       setSubmitStatus({
         type: "error",
         message: "Please upload PM&DC Experience / Eligibility Certificate.",
       });
       setIsSubmitting(false);
       return;
+    }
+
+    if (formData.pmdcCertificate === "Yes") {
+      const pmdcErr = validateUploadedFile(formData.pmdcAttachment, {
+        allowPdf: true,
+        label: "PM&DC Certificate",
+      });
+      if (pmdcErr) {
+        setFileErrors((prev) => ({ ...prev, pmdcAttachment: pmdcErr }));
+        setSubmitStatus({ type: "error", message: pmdcErr });
+        setIsSubmitting(false);
+        return;
+      }
     }
 
     const data = new FormData();
@@ -399,6 +518,11 @@ const handleChange = (e) => {
         });
         setFormData(initialForm);
         setPhotoPreview("");
+        setFileErrors({
+          profilePicture: "",
+          nocAttachment: "",
+          pmdcAttachment: "",
+        });
         document.querySelectorAll('input[type="file"]').forEach((input) => {
           input.value = "";
         });
@@ -531,7 +655,7 @@ const handleChange = (e) => {
 
           ${
             mbbsYearsList.length
-              ? `<h2>MBBS Year-Wise Marks (1st Year - 4th Year)</h2>
+              ? `<h2>MBBS Year-Wise Marks (1st Year - 5th Year)</h2>
                  <table>
                    <thead>
                      <tr><th>Year</th><th>Total Marks</th><th>Marks Obtained</th><th>Percentage</th><th>Position Holder</th></tr>
@@ -1047,16 +1171,20 @@ const handleChange = (e) => {
             </div>
 <div>
   <label className={labelClass}>
-    Passport Size Picture{" "}
-    <span className="text-gray-500 font-normal">(JPG / PNG)</span>
+    Passport Size Picture *{" "}
+    <span className="text-gray-500 font-normal">(JPG / PNG / WEBP, max 5MB)</span>
   </label>
   <input
     type="file"
     name="profilePicture"
-    accept="image/*"
+    accept="image/jpeg,image/png,image/webp"
+    required
     onChange={handleChange}
     className={fileClass}
   />
+  {fileErrors.profilePicture && (
+    <p className="text-xs text-red-600 mt-1">{fileErrors.profilePicture}</p>
+  )}
   {photoPreview && (
     <img
       src={photoPreview}
@@ -1065,9 +1193,9 @@ const handleChange = (e) => {
     />
   )}
 </div>
-            {/* Government Employee */}
+            {/* Government Employee & NOC Attachment */}
             <div>
-              <h2 className={sectionTitle}>Government Employee</h2>
+              <h2 className={sectionTitle}>Government Employee &amp; NOC Attachment</h2>
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Are you a Government Employee?
@@ -1088,20 +1216,32 @@ const handleChange = (e) => {
                   ))}
                 </div>
               </div>
-              {formData.governmentEmployee === "Yes" && (
+              {formData.governmentEmployee === "Yes" ? (
                 <div className="bg-gray-50 border border-gray-200 p-4 rounded-md">
                   <label className={labelClass}>
-                    Upload NOC / Approval *{" "}
-                    <span className="text-gray-500 font-normal">(PDF or Image)</span>
+                    Upload NOC / Approval Attachment *{" "}
+                    <span className="text-gray-500 font-normal">(PDF or Image, max 5MB)</span>
                   </label>
                   <input
                     type="file"
                     name="nocAttachment"
-                    accept="image/*,.pdf"
+                    accept="image/jpeg,image/png,image/webp,.pdf"
                     required
                     onChange={handleChange}
                     className={fileClass}
                   />
+                  {fileErrors.nocAttachment && (
+                    <p className="text-xs text-red-600 mt-1">{fileErrors.nocAttachment}</p>
+                  )}
+                  {formData.nocAttachment && !fileErrors.nocAttachment && (
+                    <p className="text-xs text-green-700 mt-1">
+                      Selected: {formData.nocAttachment.name}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-gray-50 border border-dashed border-gray-300 p-3 rounded-md text-xs text-gray-600">
+                  NOC Attachment: Required only if you are a Government / Semi-Government / Autonomous body employee (select <strong>Yes</strong> above to upload).
                 </div>
               )}
             </div>
@@ -1112,6 +1252,9 @@ const handleChange = (e) => {
                 PM&amp;DC Experience / Eligibility Certificate
               </h2>
               <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Do you have PM&amp;DC Experience / Eligibility Certificate?
+                </label>
                 <div className="flex gap-4">
                   {["Yes", "No"].map((opt) => (
                     <label key={opt} className="inline-flex items-center">
@@ -1128,20 +1271,32 @@ const handleChange = (e) => {
                   ))}
                 </div>
               </div>
-              {formData.pmdcCertificate === "Yes" && (
+              {formData.pmdcCertificate === "Yes" ? (
                 <div className="bg-gray-50 border border-gray-200 p-4 rounded-md">
                   <label className={labelClass}>
-                    Upload Certificate *{" "}
-                    <span className="text-gray-500 font-normal">(PDF or Image)</span>
+                    Upload PM&amp;DC Certificate *{" "}
+                    <span className="text-gray-500 font-normal">(PDF or Image, max 5MB)</span>
                   </label>
                   <input
                     type="file"
                     name="pmdcAttachment"
-                    accept="image/*,.pdf"
+                    accept="image/jpeg,image/png,image/webp,.pdf"
                     required
                     onChange={handleChange}
                     className={fileClass}
                   />
+                  {fileErrors.pmdcAttachment && (
+                    <p className="text-xs text-red-600 mt-1">{fileErrors.pmdcAttachment}</p>
+                  )}
+                  {formData.pmdcAttachment && !fileErrors.pmdcAttachment && (
+                    <p className="text-xs text-green-700 mt-1">
+                      Selected: {formData.pmdcAttachment.name}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-gray-50 border border-dashed border-gray-300 p-3 rounded-md text-xs text-gray-600">
+                  PM&amp;DC Certificate upload is disabled because <strong>No</strong> is selected. Select <strong>Yes</strong> above to attach your PM&amp;DC Certificate.
                 </div>
               )}
             </div>

@@ -148,9 +148,15 @@ router.post("/", cpUpload, async (req, res) => {
     const nocUrl = fileUrl(req.files, "nocAttachment");
     const pmdcUrl = fileUrl(req.files, "pmdcAttachment");
 
+    if (!profilePictureUrl) {
+      return res.status(400).json({
+        error: "Passport size profile picture is required.",
+      });
+    }
+
     if (isGovEmployee && !nocUrl) {
       return res.status(400).json({
-        error: "NOC / Approval attachment and porfile is required for government employees.",
+        error: "NOC / Approval attachment is required for government employees.",
       });
     }
 
