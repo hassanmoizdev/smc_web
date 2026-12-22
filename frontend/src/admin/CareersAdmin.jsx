@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { CONTENT_API, REQUEST_CONFIG, resolveMediaUrl, isPdfUrl } from "../api";
+import { COLLEGES } from "../data/careerJobs";
 import {
   Briefcase,
   Eye,
@@ -49,29 +50,44 @@ const AttachmentLink = ({ url, label }) => {
 };
 
 function CareersAdmin() {
-  const [records, setRecords] = useState([]);
+  const [activeCollege, setActiveCollege] = useState("SMC");
+  const [recordsByCollege, setRecordsByCollege] = useState({ SMC: [], MNSMC: [] });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [updating, setUpdating] = useState(false);
 
-  const fetchRecords = async () => {
+  const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(CONTENT_API.CAREERS);
-      const data = await res.json();
-      setRecords(Array.isArray(data) ? data : []);
+      const [smcRes, mnsmcRes] = await Promise.all([
+        fetch(`${CONTENT_API.CAREERS}?college=SMC`),
+        fetch(`${CONTENT_API.CAREERS}?college=MNSMC`),
+      ]);
+      const [smcData, mnsmcData] = await Promise.all([
+        smcRes.json(),
+        mnsmcRes.json(),
+      ]);
+      setRecordsByCollege({
+        SMC: Array.isArray(smcData) ? smcData : [],
+        MNSMC: Array.isArray(mnsmcData) ? mnsmcData : [],
+      });
     } catch (err) {
       console.error(err);
-      setRecords([]);
+      setRecordsByCollege({ SMC: [], MNSMC: [] });
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRecords();
-  }, []);
+  }, [fetchRecords]);
+
+  const records = useMemo(
+    () => recordsByCollege[activeCollege] || [],
+    [recordsByCollege, activeCollege]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -89,14 +105,21 @@ function CareersAdmin() {
   const updateStatus = async (id, status) => {
     setUpdating(true);
     try {
-      const res = await fetch(`${CONTENT_API.CAREERS}/${id}/status`, {
-        ...REQUEST_CONFIG.PATCH({ status }),
-      });
+      const collegeParam = selected?.college || activeCollege;
+      const res = await fetch(
+        `${CONTENT_API.CAREERS}/${id}/status?college=${collegeParam}`,
+        {
+          ...REQUEST_CONFIG.PATCH({ status }),
+        }
+      );
       if (res.ok) {
         const result = await res.json();
-        setRecords((prev) =>
-          prev.map((r) => (r._id === id ? result.record : r))
-        );
+        setRecordsByCollege((prev) => ({
+          ...prev,
+          [collegeParam]: prev[collegeParam].map((r) =>
+            r._id === id ? result.record : r
+          ),
+        }));
         setSelected((prev) =>
           prev?._id === id ? result.record : prev
         );
@@ -108,12 +131,18 @@ function CareersAdmin() {
     }
   };
 
-  const deleteRecord = async (id) => {
+  const deleteRecord = async (id, recordCollege = activeCollege) => {
     if (!window.confirm("Delete this application?")) return;
     try {
-      const res = await fetch(`${CONTENT_API.CAREERS}/${id}`, REQUEST_CONFIG.DELETE);
+      const res = await fetch(
+        `${CONTENT_API.CAREERS}/${id}?college=${recordCollege}`,
+        REQUEST_CONFIG.DELETE
+      );
       if (res.ok) {
-        setRecords((prev) => prev.filter((r) => r._id !== id));
+        setRecordsByCollege((prev) => ({
+          ...prev,
+          [recordCollege]: prev[recordCollege].filter((r) => r._id !== id),
+        }));
         if (selected?._id === id) setSelected(null);
       }
     } catch (err) {
@@ -129,7 +158,8 @@ function CareersAdmin() {
             <Briefcase className="text-[#800000]" /> Career Applications
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {records.length} application{records.length !== 1 ? "s" : ""}
+            {COLLEGES[activeCollege].name} — {records.length} application
+            {records.length !== 1 ? "s" : ""}
           </p>
         </div>
         <button
@@ -138,6 +168,49 @@ function CareersAdmin() {
         >
           <RefreshCw size={16} /> Refresh
         </button>
+      </div>
+
+      {/* Separate College Tabs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        {["SMC", "MNSMC"].map((key) => {
+          const isTabActive = activeCollege === key;
+          const count = (recordsByCollege[key] || []).length;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setActiveCollege(key);
+                setSelected(null);
+              }}
+              className={`text-left px-4 py-3.5 rounded-xl border-2 transition-all flex items-center justify-between gap-3 ${
+                isTabActive
+                  ? "border-[#800000] bg-[#800000] text-white shadow-sm"
+                  : "border-gray-200 bg-white text-gray-800 hover:border-[#800000]/50"
+              }`}
+            >
+              <div>
+                <p className="text-sm font-bold">{COLLEGES[key].name}</p>
+                <p
+                  className={`text-xs mt-0.5 ${
+                    isTabActive ? "text-red-100" : "text-gray-500"
+                  }`}
+                >
+                  {key === "SMC" ? "Sargodha Campus Record" : "Mianwali Campus Record"}
+                </p>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold ${
+                  isTabActive
+                    ? "bg-white text-[#800000]"
+                    : "bg-gray-100 text-gray-700"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="relative mb-4 max-w-md">
@@ -201,7 +274,7 @@ function CareersAdmin() {
                           <Eye size={16} />
                         </button>
                         <button
-                          onClick={() => deleteRecord(r._id)}
+                          onClick={() => deleteRecord(r._id, r.college || activeCollege)}
                           className="p-2 rounded-lg hover:bg-red-50 text-red-600"
                           title="Delete"
                         >
@@ -248,6 +321,12 @@ function CareersAdmin() {
 
             <div className="p-6 space-y-6 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <p className="text-gray-500">Institution</p>
+                  <p className="font-semibold text-gray-900">
+                    {COLLEGES[selected.college === "MNSMC" ? "MNSMC" : "SMC"].name}
+                  </p>
+                </div>
                 <div className="sm:col-span-2">
                   <p className="text-gray-500">Applied Post</p>
                   <p className="font-semibold text-[#800000]">{selected.appliedPost || "—"}</p>

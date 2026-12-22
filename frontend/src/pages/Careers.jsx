@@ -1,67 +1,17 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Captcha from "../components/Captcha";
 import { Helmet } from "react-helmet-async";
 import { CONTENT_API, resolveMediaUrl } from "../api";
-import { FaShieldAlt } from "react-icons/fa";
+import { FaShieldAlt, FaHospitalAlt } from "react-icons/fa";
+import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
 
-const CAREER_JOBS = [
-  {
-    srNo: 1,
-    title: "Professor of Orthopedics",
-    bps: "20",
-    posts: 1,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Orthopedics (or General Surgery with 3 yrs post-graduation practical experience in Orthopedics), plus 3 yrs teaching experience as Associate Professor (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
-  },
-  {
-    srNo: 2,
-    title: "Professor of Neurosurgery",
-    bps: "20",
-    posts: 1,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Neurosurgery (or General Surgery with 3 yrs post-graduation practical experience in Neurosurgery), plus 3 yrs teaching experience as Associate Professor (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
-  },
-  {
-    srNo: 3,
-    title: "Professor of Physiology",
-    bps: "20",
-    posts: 1,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with D.Sc./Ph.D./M.D./M.Phil. (Pak) or equivalent in Physiology, plus 3 yrs teaching experience as Associate Professor in basic specialties (total 8 yrs as Assistant/Associate Professor) OR 9 yrs as Assistant Professor with at least 5 research papers.",
-  },
-  {
-    srNo: 4,
-    title: "Associate Professor of Nephrology",
-    bps: "19",
-    posts: 1,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Nephrology (or Medicine with 3 yrs post-graduation practical experience in Nephrology), plus 5 yrs teaching experience as Assistant Professor Nephrology with at least 3 published research papers.",
-  },
-  {
-    srNo: 5,
-    title: "Associate Professor of Obs & Gynae",
-    bps: "19",
-    posts: 2,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Obs & Gynae (or General Surgery/Medicine with 3 yrs post-graduation practical experience in Obs & Gynae), plus 5 yrs teaching experience as Assistant Professor with at least 3 published research papers.",
-  },
-  {
-    srNo: 6,
-    title: "Associate Professor of Paediatric Medicine",
-    bps: "19",
-    posts: 1,
-    ageLimit: "Male: 35–55 yrs | Female: 35–58 yrs",
-    qualification:
-      "MBBS or equivalent recognized by PMDC with FCPS/MS/FRCS/MRCP/MD/Diplomat of American Board in Paediatric Medicine (or Medicine with 3 yrs post-graduation practical experience in Paediatric Medicine), plus 5 yrs teaching experience as Assistant Professor Pediatrics with 3 published research papers.",
-  },
-];
+const parseCollegeParam = (val) => {
+  const upper = String(val || "").trim().toUpperCase();
+  return upper === "MNSMC" ? "MNSMC" : "SMC";
+};
 
 
 const emptyMarks = () => ({ totalMarks: "", marksObtained: "", division: "" });
@@ -134,6 +84,12 @@ const sectionTitle =
   "text-xl font-semibold border-b pb-2 mb-4 text-[#8b0000]";
 
 const Careers = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedCollege, setSelectedCollege] = useState(() =>
+    parseCollegeParam(searchParams.get("college"))
+  );
+  const [rankFilter, setRankFilter] = useState("All");
+  const [jobSearch, setJobSearch] = useState("");
   const [formData, setFormData] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState({ type: "", message: "" });
@@ -151,13 +107,55 @@ const Careers = () => {
   const [lookupCnic, setLookupCnic] = useState("");
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState("");
-  const [lookupRecord, setLookupRecord] = useState(null);
+  const [lookupRecords, setLookupRecords] = useState([]);
   const formRef = useRef(null);
+
+  useEffect(() => {
+    const paramCollege = searchParams.get("college");
+    if (paramCollege) {
+      const normalized = parseCollegeParam(paramCollege);
+      setSelectedCollege(normalized);
+    }
+  }, [searchParams]);
+
+  const collegeInfo = COLLEGES[selectedCollege];
+  const collegeJobs = useMemo(
+    () => CAREER_JOBS_BY_COLLEGE[selectedCollege] || [],
+    [selectedCollege]
+  );
+
+  const availableRanks = useMemo(() => {
+    const ranks = [...new Set(collegeJobs.map((j) => j.rank))];
+    return ["All", ...ranks];
+  }, [collegeJobs]);
+
+  const filteredJobs = useMemo(() => {
+    const q = jobSearch.trim().toLowerCase();
+    return collegeJobs.filter((job) => {
+      const matchesRank = rankFilter === "All" || job.rank === rankFilter;
+      const matchesQuery =
+        !q ||
+        job.title.toLowerCase().includes(q) ||
+        `bps-${job.bps}`.includes(q);
+      return matchesRank && matchesQuery;
+    });
+  }, [collegeJobs, rankFilter, jobSearch]);
+
+  const handleCollegeSwitch = (collegeKey) => {
+    if (collegeKey === selectedCollege) return;
+    setSelectedCollege(collegeKey);
+    setSearchParams({ college: collegeKey }, { replace: true });
+    setRankFilter("All");
+    setJobSearch("");
+    setExpandedJob(null);
+    setFormData((prev) => ({ ...prev, appliedPost: "" }));
+    setSubmitStatus({ type: "", message: "" });
+  };
 
   const handleLookupByCnic = async (e) => {
     e.preventDefault();
     setLookupError("");
-    setLookupRecord(null);
+    setLookupRecords([]);
     if (lookupCnic.replace(/\D/g, "").length !== 13) {
       setLookupError("Please enter a valid 13-digit CNIC (e.g., 38405-3646987-7).");
       return;
@@ -168,8 +166,13 @@ const Careers = () => {
         `${CONTENT_API.CAREERS}/by-cnic/${encodeURIComponent(lookupCnic)}`
       );
       const result = await res.json();
-      if (res.ok && result.record) {
-        setLookupRecord(result.record);
+      const found = Array.isArray(result.records)
+        ? result.records
+        : result.record
+        ? [result.record]
+        : [];
+      if (res.ok && found.length > 0) {
+        setLookupRecords(found);
       } else {
         setLookupError(result.error || "No application found for this CNIC.");
       }
@@ -442,6 +445,7 @@ const handleChange = (e) => {
     }
 
     const data = new FormData();
+    data.append("college", selectedCollege);
     data.append("appliedPost", formData.appliedPost);
     data.append("name", formData.name);
     data.append("fatherName", formData.fatherName);
@@ -496,6 +500,7 @@ const handleChange = (e) => {
         setSubmittedApp({
           record: {
             ...result.record,
+            college: result.record?.college || selectedCollege,
             appliedPost: result.record?.appliedPost || formData.appliedPost,
             education: {
               ...result.record?.education,
@@ -550,6 +555,8 @@ const handleChange = (e) => {
     const targetApp = appOverride?.record ? appOverride : submittedApp;
     if (!targetApp?.record) return;
     const r = targetApp.record;
+    const recordCollegeKey = r.college === "MNSMC" ? "MNSMC" : "SMC";
+    const recordCollege = COLLEGES[recordCollegeKey];
     const photo =
       targetApp.photoUrl ||
       (r.profilePicture ? resolveMediaUrl(r.profilePicture) : "");
@@ -613,7 +620,7 @@ const handleChange = (e) => {
         <body>
           <div class="header">
             <div>
-              <h1>Sargodha Medical College</h1>
+              <h1>${recordCollege.name}</h1>
               <p>Job Application Form</p>
               <p><strong>Applied Post:</strong> ${r.appliedPost || "—"}</p>
               <p><strong>Application ID:</strong> ${r._id || "—"}</p>
@@ -704,7 +711,7 @@ const handleChange = (e) => {
           </table>
 
           <div class="notice">
-            <strong>Important Instruction:</strong> Please print this downloaded application form, sign it below, and send it <strong>by post</strong> along with <strong>attested copies of all supporting documents</strong> to Sargodha Medical College.
+            <strong>Important Instruction:</strong> Please print this downloaded application form, sign it below, and send it <strong>by post</strong> along with <strong>attested copies of all supporting documents</strong> to <strong>${recordCollege.hardCopyAddress}</strong>.
           </div>
 
           <div class="signature-section">
@@ -896,87 +903,170 @@ const handleChange = (e) => {
       <Header />
 
       <div className="bg-gray-50 min-h-screen py-10 px-4 md:px-0">
+        {/* College Selection */}
+        <div className="max-w-4xl mx-auto mb-6">
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+            Select Institution to View Jobs &amp; Apply
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {["SMC", "MNSMC"].map((key) => {
+              const info = COLLEGES[key];
+              const jobs = CAREER_JOBS_BY_COLLEGE[key] || [];
+              const totalPosts = jobs.reduce((sum, j) => sum + j.posts, 0);
+              const isSelectedCollege = selectedCollege === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleCollegeSwitch(key)}
+                  className={`text-left p-5 rounded-xl border-2 transition-all shadow-sm ${
+                    isSelectedCollege
+                      ? "border-[#8b0000] bg-white ring-2 ring-[#8b0000]/20"
+                      : "border-gray-200 bg-white/80 hover:border-[#8b0000]/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                        isSelectedCollege
+                          ? "bg-[#8b0000] text-white"
+                          : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      <FaHospitalAlt size={11} />
+                      {key === "SMC" ? "Sargodha" : "Mianwali"}
+                    </span>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                      {jobs.length} Categories • {totalPosts} Posts
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                    {info.name}
+                  </h2>
+                  <p className="text-xs text-gray-600 mt-1">
+                    {isSelectedCollege
+                      ? "Currently viewing & applying for this college"
+                      : "Click to switch to this college's positions"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Available Career Positions */}
         <div className="max-w-4xl mx-auto mb-8 bg-white shadow-xl rounded-lg overflow-hidden border border-gray-100">
           <div className="bg-[#8b0000] text-white py-6 px-8">
             <h1 className="text-2xl md:text-3xl font-bold font-serif tracking-wide">
-              Teaching Faculty — Career Opportunities
+              Teaching Faculty — {collegeInfo.name}
             </h1>
-            <p className="mt-2 text-sm opacity-90">
-              Sargodha Medical College, Sargodha — Institution-specific, non-transferable contract recruitment (3 years, extendable).
-            </p>
+            <p className="mt-2 text-sm opacity-90">{collegeInfo.subtitle}</p>
             <p className="mt-2 text-xs bg-white/15 inline-block px-3 py-1 rounded">
-              Important: One CNIC can only be used to apply for one post. Select a position below to apply.
+              Important: One CNIC can only be used to apply for one post per college. Select a position below to apply.
             </p>
           </div>
 
-          <div className="p-6 space-y-4">
-            {CAREER_JOBS.map((job) => {
-              const isSelected = formData.appliedPost === job.title;
-              const isExpanded = expandedJob === job.srNo;
-              return (
-                <div
-                  key={job.srNo}
-                  className={`border rounded-lg p-4 transition-all ${
-                    isSelected
-                      ? "border-[#8b0000] bg-red-50/40 ring-1 ring-[#8b0000]"
-                      : "border-gray-200 bg-white hover:border-gray-300"
+          <div className="px-6 pt-5 pb-2 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {availableRanks.map((rank) => (
+                <button
+                  key={rank}
+                  type="button"
+                  onClick={() => setRankFilter(rank)}
+                  className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+                    rankFilter === rank
+                      ? "bg-[#8b0000] text-white border-[#8b0000]"
+                      : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
                   }`}
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-700">
-                          Sr. {job.srNo}
-                        </span>
-                        <h2 className="text-lg font-bold text-gray-900">
-                          {job.title}
-                        </h2>
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#8b0000]/10 text-[#8b0000]">
-                          BPS-{job.bps}
-                        </span>
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                          Posts: {job.posts}
-                        </span>
+                  {rank}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={jobSearch}
+              onChange={(e) => setJobSearch(e.target.value)}
+              placeholder="Search post or BPS..."
+              className="border border-gray-300 rounded-md px-3 py-1.5 text-xs focus:ring-[#8b0000] focus:border-[#8b0000] sm:w-52"
+            />
+          </div>
+
+          <div className="p-6 space-y-4 max-h-[600px] overflow-y-auto">
+            {filteredJobs.length === 0 ? (
+              <p className="text-center text-sm text-gray-500 py-8">
+                No matching positions found.
+              </p>
+            ) : (
+              filteredJobs.map((job) => {
+                const isSelected = formData.appliedPost === job.title;
+                const isExpanded = expandedJob === `${selectedCollege}-${job.srNo}`;
+                return (
+                  <div
+                    key={`${selectedCollege}-${job.srNo}`}
+                    className={`border rounded-lg p-4 transition-all ${
+                      isSelected
+                        ? "border-[#8b0000] bg-red-50/40 ring-1 ring-[#8b0000]"
+                        : "border-gray-200 bg-white hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-700">
+                            Sr. {job.srNo}
+                          </span>
+                          <h2 className="text-lg font-bold text-gray-900">
+                            {job.title}
+                          </h2>
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#8b0000]/10 text-[#8b0000]">
+                            BPS-{job.bps}
+                          </span>
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            Posts: {job.posts}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-600 mt-1">
+                          <strong>Age Limit:</strong> {job.ageLimit}
+                        </p>
                       </div>
-                      <p className="text-xs text-gray-600 mt-1">
-                        <strong>Age Limit:</strong> {job.ageLimit}
-                      </p>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedJob(
+                              isExpanded ? null : `${selectedCollege}-${job.srNo}`
+                            )
+                          }
+                          className="text-xs font-semibold px-3 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+                        >
+                          {isExpanded ? "Hide Eligibility" : "View Eligibility"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectJob(job.title)}
+                          className={`text-xs font-semibold px-4 py-2 rounded-md transition-colors ${
+                            isSelected
+                              ? "bg-green-700 text-white"
+                              : "bg-[#8b0000] text-white hover:bg-[#6b0000]"
+                          }`}
+                        >
+                          {isSelected ? "Selected ✓" : "Select & Apply"}
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedJob(isExpanded ? null : job.srNo)
-                        }
-                        className="text-xs font-semibold px-3 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
-                      >
-                        {isExpanded ? "Hide Eligibility" : "View Eligibility"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectJob(job.title)}
-                        className={`text-xs font-semibold px-4 py-2 rounded-md transition-colors ${
-                          isSelected
-                            ? "bg-green-700 text-white"
-                            : "bg-[#8b0000] text-white hover:bg-[#6b0000]"
-                        }`}
-                      >
-                        {isSelected ? "Selected ✓" : "Select & Apply"}
-                      </button>
-                    </div>
+                    {isExpanded && (
+                      <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-700 leading-relaxed">
+                        <strong>Qualification / Experience / Research:</strong>{" "}
+                        {job.qualification}
+                      </div>
+                    )}
                   </div>
-
-                  {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-700 leading-relaxed">
-                      <strong>Qualification / Experience / Research:</strong>{" "}
-                      {job.qualification}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -1020,27 +1110,40 @@ const handleChange = (e) => {
             </div>
           )}
 
-          {lookupRecord && (
-            <div className="mt-4 p-4 rounded-lg bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="text-sm text-amber-950 space-y-1">
-                <p>
-                  <strong>Applicant Name:</strong> {lookupRecord.name}
-                </p>
-                <p>
-                  <strong>Applied Post:</strong> {lookupRecord.appliedPost || "—"}
-                </p>
-                <p>
-                  <strong>CNIC:</strong> {lookupRecord.cnic} &nbsp;|&nbsp;{" "}
-                  <strong>Application ID:</strong> {lookupRecord._id}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleDownloadPdf({ record: lookupRecord })}
-                className="inline-flex items-center justify-center gap-2 bg-[#8b0000] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors shrink-0"
-              >
-                Print / Download PDF
-              </button>
+          {lookupRecords.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {lookupRecords.map((rec) => {
+                const recCollege = COLLEGES[rec.college === "MNSMC" ? "MNSMC" : "SMC"];
+                return (
+                  <div
+                    key={rec._id}
+                    className="p-4 rounded-lg bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="text-sm text-amber-950 space-y-1">
+                      <p className="text-xs font-bold uppercase text-[#8b0000]">
+                        {recCollege.name}
+                      </p>
+                      <p>
+                        <strong>Applicant Name:</strong> {rec.name}
+                      </p>
+                      <p>
+                        <strong>Applied Post:</strong> {rec.appliedPost || "—"}
+                      </p>
+                      <p>
+                        <strong>CNIC:</strong> {rec.cnic} &nbsp;|&nbsp;{" "}
+                        <strong>Application ID:</strong> {rec._id}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf({ record: rec })}
+                      className="inline-flex items-center justify-center gap-2 bg-[#8b0000] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors shrink-0"
+                    >
+                      Print / Download PDF
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1054,7 +1157,7 @@ const handleChange = (e) => {
               Job Application Form
             </h2>
             <p className="mt-2 text-sm opacity-90">
-              Sargodha Medical College — Careers
+              {collegeInfo.name} — Careers
             </p>
           </div>
 
@@ -1062,26 +1165,42 @@ const handleChange = (e) => {
             {/* Post Selection */}
             <div>
               <h2 className={sectionTitle}>Position Applied For</h2>
-              <div>
-                <label className={labelClass}>Select Post *</label>
-                <select
-                  name="appliedPost"
-                  required
-                  value={formData.appliedPost}
-                  onChange={handleChange}
-                  className={inputClass}
-                >
-                  <option value="">-- Select a Post --</option>
-                  {CAREER_JOBS.map((job) => (
-                    <option key={job.srNo} value={job.title}>
-                      {job.srNo}. {job.title} (BPS-{job.bps} — {job.posts}{" "}
-                      {job.posts === 1 ? "Post" : "Posts"})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Note: You may apply for only one post per CNIC.
-                </p>
+              <div className="space-y-3">
+                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-gray-800 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Applying for: <strong className="text-[#8b0000]">{collegeInfo.name}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCollegeSwitch(selectedCollege === "SMC" ? "MNSMC" : "SMC")
+                    }
+                    className="text-[#8b0000] font-semibold hover:underline"
+                  >
+                    Switch to {selectedCollege === "SMC" ? "MNSMC Mianwali" : "SMC Sargodha"}
+                  </button>
+                </div>
+                <div>
+                  <label className={labelClass}>Select Post *</label>
+                  <select
+                    name="appliedPost"
+                    required
+                    value={formData.appliedPost}
+                    onChange={handleChange}
+                    className={inputClass}
+                  >
+                    <option value="">-- Select a Post --</option>
+                    {collegeJobs.map((job) => (
+                      <option key={`${selectedCollege}-${job.srNo}`} value={job.title}>
+                        {job.srNo}. {job.title} (BPS-{job.bps} — {job.posts}{" "}
+                        {job.posts === 1 ? "Post" : "Posts"})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Note: You may apply for only one post per CNIC in {collegeInfo.shortName}.
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -1752,7 +1871,7 @@ const handleChange = (e) => {
     </p>
     <p className="text-sm leading-relaxed">
       Please download your completed application form as a PDF, print and sign it
-      at the bottom, and send it <strong>by post at the address of Sargodha Medical Collage, Fasialbad Road Sargodha</strong> along with{" "}
+      at the bottom, and send it <strong>by post at {COLLEGES[submittedApp.record?.college === "MNSMC" ? "MNSMC" : "SMC"].hardCopyAddress}</strong> along with{" "}
       <strong>attested copies of your supporting documents</strong>.
     </p>
     <button

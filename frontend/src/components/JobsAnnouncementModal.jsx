@@ -5,19 +5,34 @@ import {
   FaBriefcase,
   FaArrowRight,
   FaCheckCircle,
+  FaHospitalAlt,
 } from "react-icons/fa";
+import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
 
-const OPEN_POSITIONS = [
-  { title: "Professor of Orthopedics", bps: "BPS-20", posts: "1 Post" },
-  { title: "Professor of Neurosurgery", bps: "BPS-20", posts: "1 Post" },
-  { title: "Professor of Physiology", bps: "BPS-20", posts: "1 Post" },
-  { title: "Associate Professor of Nephrology", bps: "BPS-19", posts: "1 Post" },
-  { title: "Associate Professor of Obs & Gynae", bps: "BPS-19", posts: "2 Posts" },
-  { title: "Associate Professor of Paediatric Medicine", bps: "BPS-19", posts: "1 Post" },
+const COLLEGE_SUMMARIES = [
+  {
+    key: "SMC",
+    badge: "Sargodha",
+    postsCount: CAREER_JOBS_BY_COLLEGE.SMC.length,
+    vacanciesCount: CAREER_JOBS_BY_COLLEGE.SMC.reduce((s, j) => s + j.posts, 0),
+    highlights: ["Professors (BPS-20)", "Associate Professors (BPS-19)"],
+  },
+  {
+    key: "MNSMC",
+    badge: "Mianwali",
+    postsCount: CAREER_JOBS_BY_COLLEGE.MNSMC.length,
+    vacanciesCount: CAREER_JOBS_BY_COLLEGE.MNSMC.reduce((s, j) => s + j.posts, 0),
+    highlights: [
+      "Professors (BPS-20)",
+      "Associate Professors (BPS-19)",
+      "Assistant Professors & Senior Registrars (BPS-18)",
+    ],
+  },
 ];
 
 const JobsAnnouncementModal = () => {
   const [isOpen, setIsOpen] = useState(true);
+  const [previewCollege, setPreviewCollege] = useState("SMC");
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -35,16 +50,18 @@ const JobsAnnouncementModal = () => {
 
   if (!isOpen) return null;
 
+  const previewJobs = CAREER_JOBS_BY_COLLEGE[previewCollege] || [];
+
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto"
       onClick={() => setIsOpen(false)}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="mnmc-jobs-modal-title"
+      aria-labelledby="jobs-modal-title"
     >
       <div
-        className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] border border-gray-100"
+        className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] border border-gray-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -53,14 +70,17 @@ const JobsAnnouncementModal = () => {
           <div className="relative z-10 pr-4">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-amber-400 text-red-950 px-2.5 py-0.5 rounded-full mb-2">
               <FaBriefcase size={11} />
-              Jobs Open Now
+              Admissions &amp; Teaching Faculty Jobs Open
             </span>
             <h2
-              id="mnmc-jobs-modal-title"
+              id="jobs-modal-title"
               className="text-lg sm:text-xl font-bold tracking-wide leading-snug"
             >
-              Teaching Faculty Recruitment — Maryam Nawaz Medical College, Mianwali
+              Teaching Faculty Recruitment — Two Medical Colleges
             </h2>
+            <p className="text-xs text-red-100 mt-1">
+              Choose the college you wish to apply for below. Separate applications &amp; records are maintained for each institution.
+            </p>
           </div>
           <button
             onClick={() => setIsOpen(false)}
@@ -72,38 +92,96 @@ const JobsAnnouncementModal = () => {
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto bg-gray-50 space-y-4">
-          <div className="bg-white border border-red-100 rounded-xl p-4 shadow-sm">
-            <p className="text-sm text-gray-800 leading-relaxed">
-              Applications are invited for{" "}
-              <strong className="text-[#8B0000]">
-                Teaching Faculty Positions
-              </strong>{" "}
-              at{" "}
-              <strong className="text-[#8B0000]">
-                Maryam Nawaz Medical College, Mianwali
-              </strong>{" "}
-              (institution-specific, non-transferable contract recruitment for 3
-              years, extendable subject to satisfactory performance).
-            </p>
+        <div className="p-5 overflow-y-auto bg-gray-50 space-y-5">
+          {/* Both Colleges Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {COLLEGE_SUMMARIES.map((col) => {
+              const info = COLLEGES[col.key];
+              const isActive = previewCollege === col.key;
+              return (
+                <div
+                  key={col.key}
+                  className={`bg-white rounded-xl p-4 border-2 transition-all shadow-sm flex flex-col justify-between gap-3 ${
+                    isActive
+                      ? "border-[#8B0000] ring-1 ring-[#8B0000]/20"
+                      : "border-gray-200 hover:border-[#8B0000]/50"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#8B0000]/10 text-[#8B0000]">
+                        <FaHospitalAlt size={11} />
+                        {col.badge}
+                      </span>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                        {col.postsCount} Categories • {col.vacanciesCount} Posts
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-gray-900 leading-snug">
+                      {info.name}
+                    </h3>
+                    <ul className="mt-2 space-y-1 text-xs text-gray-600">
+                      {col.highlights.map((h) => (
+                        <li key={h} className="flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                          {h}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewCollege(col.key)}
+                      className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
+                        isActive
+                          ? "bg-gray-900 text-white border-gray-900"
+                          : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                      }`}
+                    >
+                      {isActive ? "Viewing Positions" : "View Positions"}
+                    </button>
+                    <Link
+                      to={`/careers?college=${col.key}`}
+                      onClick={() => setIsOpen(false)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-colors shadow-sm"
+                    >
+                      <span>Apply Now</span>
+                      <FaArrowRight size={11} />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-              Available Positions
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {OPEN_POSITIONS.map((pos) => (
+          {/* Preview of Selected College Positions */}
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#8B0000]">
+                {COLLEGES[previewCollege].name} — Available Positions ({previewJobs.length})
+              </h3>
+              <Link
+                to={`/careers?college=${previewCollege}`}
+                onClick={() => setIsOpen(false)}
+                className="text-xs font-semibold text-[#8B0000] hover:underline inline-flex items-center gap-1"
+              >
+                Open {previewCollege} Form <FaArrowRight size={10} />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
+              {previewJobs.map((pos) => (
                 <div
-                  key={pos.title}
-                  className="bg-white border border-gray-200 rounded-lg p-3 flex flex-col justify-between gap-1.5 shadow-sm"
+                  key={`${previewCollege}-${pos.srNo}`}
+                  className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
                 >
-                  <p className="text-sm font-semibold text-gray-900 leading-snug">
-                    {pos.title}
+                  <p className="text-xs font-semibold text-gray-900 leading-snug">
+                    {pos.srNo}. {pos.title}
                   </p>
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
                     <span className="font-semibold px-2 py-0.5 rounded-full bg-[#8B0000]/10 text-[#8B0000]">
-                      {pos.bps}
+                      BPS-{pos.bps}
                     </span>
                     <span className="font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                       {pos.posts}
@@ -124,8 +202,7 @@ const JobsAnnouncementModal = () => {
             <p className="flex items-start gap-2">
               <FaCheckCircle className="text-[#8B0000] mt-0.5 shrink-0" />
               <span>
-                <strong>One CNIC = One Post:</strong> Each candidate may apply
-                for only one position using their CNIC.
+                <strong>One CNIC = One Post per College:</strong> Each candidate may apply for only one position in a college using their CNIC.
               </span>
             </p>
           </div>
@@ -140,14 +217,24 @@ const JobsAnnouncementModal = () => {
             Close
           </button>
 
-          <Link
-            to="/careers"
-            onClick={() => setIsOpen(false)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-all shadow-md hover:shadow-lg"
-          >
-            <span>Apply Online Now</span>
-            <FaArrowRight size={13} />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/careers?college=SMC"
+              onClick={() => setIsOpen(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold border border-[#8B0000] text-[#8B0000] rounded-lg hover:bg-red-50 transition-colors"
+            >
+              <span>Apply: SMC Sargodha</span>
+              <FaArrowRight size={11} />
+            </Link>
+            <Link
+              to="/careers?college=MNSMC"
+              onClick={() => setIsOpen(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-all shadow-md"
+            >
+              <span>Apply: MNSMC Mianwali</span>
+              <FaArrowRight size={11} />
+            </Link>
+          </div>
         </div>
       </div>
     </div>

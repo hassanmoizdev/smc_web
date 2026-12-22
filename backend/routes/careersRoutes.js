@@ -1,5 +1,5 @@
 import express from "express";
-import Career from "../models/Career.js";
+import Career, { MnsmcCareer } from "../models/Career.js";
 import { uploadCareers } from "../config/cloudinary.js";
 
 const router = express.Router();
@@ -41,14 +41,81 @@ function toBool(value) {
   return value === true || value === "true" || value === "Yes" || value === "on" || value === "1";
 }
 
-const AVAILABLE_POSTS = [
-  "Professor of Orthopedics",
-  "Professor of Neurosurgery",
-  "Professor of Physiology",
-  "Associate Professor of Nephrology",
-  "Associate Professor of Obs & Gynae",
-  "Associate Professor of Paediatric Medicine",
-];
+const COLLEGE_LABELS = {
+  SMC: "Sargodha Medical College, Sargodha",
+  MNSMC: "Maryam Nawaz Sharif Medical College, Mianwali",
+};
+
+const AVAILABLE_POSTS_BY_COLLEGE = {
+  SMC: [
+    "Professor of Orthopedics",
+    "Professor of Neurosurgery",
+    "Professor of Physiology",
+    "Associate Professor of Nephrology",
+    "Associate Professor of Obs & Gynae",
+    "Associate Professor of Paediatric Medicine",
+  ],
+  MNSMC: [
+    "Prof. of Anatomy",
+    "Prof. of Anesthesia",
+    "Prof. of Biochemistry",
+    "Prof. of Cardiology",
+    "Prof. of Community Medicine",
+    "Prof. of Dermatology",
+    "Prof. of ENT",
+    "Prof. of Forensic Medicine",
+    "Prof. of General Medicine",
+    "Prof. of General Surgery",
+    "Prof. of Nephrology",
+    "Prof. of Ophthalmology",
+    "Prof. of Orthopedics",
+    "Prof. of Paediatrics",
+    "Prof. of Pathology",
+    "Prof. of Pharmacology",
+    "Prof. of Physiology",
+    "Prof. of Psychiatry",
+    "Prof. of Pulmonology",
+    "Prof. of Radiology",
+    "Associate Prof. of Anatomy",
+    "Associate Prof. of Anesthesia",
+    "Associate Prof. of Biochemistry",
+    "Associate Prof. of Community Medicine",
+    "Associate Prof. of ENT",
+    "Associate Prof. of Forensic Medicine",
+    "Associate Prof. of General Medicine",
+    "Associate Prof. of General Surgery",
+    "Associate Prof. of Nephrology",
+    "Associate Prof. of Obs & Gynae",
+    "Associate Prof. of Orthopedics",
+    "Associate Prof. of Paediatrics",
+    "Associate Prof. of Pathology",
+    "Associate Prof. of Pharmacology",
+    "Associate Prof. of Pulmonology",
+    "Assistant Prof. Anesthesia",
+    "Assistant Prof. of Anatomy",
+    "Assistant Prof. of ENT",
+    "Assistant Prof. of Forensic Medicine",
+    "Assistant Prof. of General Medicine",
+    "Assistant Prof. of General Surgery",
+    "Assistant Prof. of Pathology",
+    "Assistant Prof. of Pharmacology",
+    "Assistant Prof. of Pulmonology",
+    "Senior Registrar of Ophthalmology",
+    "Senior Registrar of ENT",
+    "Senior Registrar of Orthopaedics",
+  ],
+};
+
+function normalizeCollege(value) {
+  const upper = String(value || "").trim().toUpperCase();
+  if (upper === "MNSMC" || upper === "MIANWALI") return "MNSMC";
+  if (upper === "SMC" || upper === "SARGODHA") return "SMC";
+  return "";
+}
+
+function getCareerModel(college) {
+  return college === "MNSMC" ? MnsmcCareer : Career;
+}
 
 function normalizeCnic(value) {
   const raw = String(value || "").trim();
@@ -63,29 +130,45 @@ function normalizeCnic(value) {
   return { formatted: raw, digits, raw };
 }
 
-async function findCareerByCnic(cnic) {
+async function findCareerByCnic(Model, cnic) {
   const cnicInfo = normalizeCnic(cnic);
   const cnicCandidates = [cnicInfo.formatted, cnicInfo.raw].filter(Boolean);
   if (cnicInfo.digits.length === 13) {
     cnicCandidates.push(cnicInfo.digits);
   }
-  const record = await Career.findOne({
+  const record = await Model.findOne({
     cnic: { $in: [...new Set(cnicCandidates)] },
   });
   return { cnicInfo, record };
 }
 
-function formatRecord(record) {
+function formatRecord(record, fallbackCollege = "SMC") {
   const obj = record.toObject ? record.toObject() : { ...record };
+  obj.college = obj.college || fallbackCollege;
   obj.profilePicture = normalizeMediaUrl(obj.profilePicture);
   obj.nocAttachment = normalizeMediaUrl(obj.nocAttachment);
   obj.pmdcAttachment = normalizeMediaUrl(obj.pmdcAttachment);
   return obj;
 }
 
+async function findRecordAcrossColleges(id, collegeQuery) {
+  const requestedCollege = normalizeCollege(collegeQuery);
+  if (requestedCollege) {
+    const Model = getCareerModel(requestedCollege);
+    const record = await Model.findById(id);
+    return record ? { record, college: requestedCollege, Model } : null;
+  }
+  const smcRecord = await Career.findById(id);
+  if (smcRecord) return { record: smcRecord, college: "SMC", Model: Career };
+  const mnsmcRecord = await MnsmcCareer.findById(id);
+  if (mnsmcRecord) return { record: mnsmcRecord, college: "MNSMC", Model: MnsmcCareer };
+  return null;
+}
+
 router.post("/", cpUpload, async (req, res) => {
   try {
     const {
+      college: rawCollege,
       appliedPost,
       name,
       fatherName,
@@ -117,9 +200,13 @@ router.post("/", cpUpload, async (req, res) => {
       exServiceTo,
     } = req.body;
 
-    if (!appliedPost?.trim() || !AVAILABLE_POSTS.includes(appliedPost.trim())) {
+    const college = normalizeCollege(rawCollege) || "SMC";
+    const allowedPosts = AVAILABLE_POSTS_BY_COLLEGE[college];
+    const CareerModel = getCareerModel(college);
+
+    if (!appliedPost?.trim() || !allowedPosts.includes(appliedPost.trim())) {
       return res.status(400).json({
-        error: "Please select a valid post to apply for.",
+        error: `Please select a valid post for ${COLLEGE_LABELS[college]}.`,
       });
     }
 
@@ -129,10 +216,10 @@ router.post("/", cpUpload, async (req, res) => {
       });
     }
 
-    const { cnicInfo, record: existingCnic } = await findCareerByCnic(cnic);
+    const { cnicInfo, record: existingCnic } = await findCareerByCnic(CareerModel, cnic);
     if (existingCnic) {
       return res.status(409).json({
-        error: `An application with CNIC ${cnicInfo.formatted} has already been submitted (for ${existingCnic.appliedPost || "a post"}). Only one application per CNIC is allowed.`,
+        error: `An application with CNIC ${cnicInfo.formatted} has already been submitted for ${COLLEGE_LABELS[college]} (${existingCnic.appliedPost || "a post"}). Only one application per CNIC is allowed per college.`,
       });
     }
 
@@ -222,7 +309,8 @@ router.post("/", cpUpload, async (req, res) => {
         passingYear: e.passingYear || "",
       }));
 
-    const newApplication = new Career({
+    const newApplication = new CareerModel({
+      college,
       appliedPost: appliedPost.trim(),
       name: name.trim(),
       fatherName: fatherName.trim(),
@@ -270,7 +358,7 @@ router.post("/", cpUpload, async (req, res) => {
 
     res.status(201).json({
       message: "Job application submitted successfully.",
-      record: formatRecord(newApplication),
+      record: formatRecord(newApplication, college),
     });
   } catch (error) {
     console.error("Error submitting career application:", error);
@@ -287,8 +375,24 @@ router.post("/", cpUpload, async (req, res) => {
 
 router.get("/", async (req, res) => {
   try {
-    const records = await Career.find().sort({ createdAt: -1 });
-    res.status(200).json(records.map(formatRecord));
+    const requestedCollege = normalizeCollege(req.query.college);
+    if (requestedCollege) {
+      const Model = getCareerModel(requestedCollege);
+      const records = await Model.find().sort({ createdAt: -1 });
+      return res.status(200).json(records.map((r) => formatRecord(r, requestedCollege)));
+    }
+
+    const [smcRecords, mnsmcRecords] = await Promise.all([
+      Career.find().sort({ createdAt: -1 }),
+      MnsmcCareer.find().sort({ createdAt: -1 }),
+    ]);
+
+    const combined = [
+      ...smcRecords.map((r) => formatRecord(r, "SMC")),
+      ...mnsmcRecords.map((r) => formatRecord(r, "MNSMC")),
+    ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    res.status(200).json(combined);
   } catch (error) {
     console.error("Error fetching career applications:", error);
     res.status(500).json({ error: "Failed to fetch applications" });
@@ -297,18 +401,42 @@ router.get("/", async (req, res) => {
 
 router.get("/by-cnic/:cnic", async (req, res) => {
   try {
-    const { cnicInfo, record } = await findCareerByCnic(req.params.cnic);
+    const requestedCollege = normalizeCollege(req.query.college);
+    const cnicInfo = normalizeCnic(req.params.cnic);
     if (cnicInfo.digits.length !== 13) {
       return res.status(400).json({
         error: "Please enter a valid 13-digit CNIC (e.g., 38405-3646987-7).",
       });
     }
-    if (!record) {
+
+    if (requestedCollege) {
+      const Model = getCareerModel(requestedCollege);
+      const { record } = await findCareerByCnic(Model, req.params.cnic);
+      if (!record) {
+        return res.status(404).json({
+          error: `No application found for this CNIC in ${COLLEGE_LABELS[requestedCollege]}.`,
+        });
+      }
+      const formatted = formatRecord(record, requestedCollege);
+      return res.status(200).json({ record: formatted, records: [formatted] });
+    }
+
+    const [smcRes, mnsmcRes] = await Promise.all([
+      findCareerByCnic(Career, req.params.cnic),
+      findCareerByCnic(MnsmcCareer, req.params.cnic),
+    ]);
+
+    const found = [];
+    if (smcRes.record) found.push(formatRecord(smcRes.record, "SMC"));
+    if (mnsmcRes.record) found.push(formatRecord(mnsmcRes.record, "MNSMC"));
+
+    if (found.length === 0) {
       return res.status(404).json({
         error: "No application found for this CNIC.",
       });
     }
-    res.status(200).json({ record: formatRecord(record) });
+
+    res.status(200).json({ record: found[0], records: found });
   } catch (error) {
     console.error("Error looking up career application by CNIC:", error);
     res.status(500).json({ error: "Failed to look up application by CNIC." });
@@ -317,11 +445,11 @@ router.get("/by-cnic/:cnic", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
   try {
-    const record = await Career.findById(req.params.id);
-    if (!record) {
+    const match = await findRecordAcrossColleges(req.params.id, req.query.college);
+    if (!match) {
       return res.status(404).json({ error: "Application not found" });
     }
-    res.status(200).json(formatRecord(record));
+    res.status(200).json(formatRecord(match.record, match.college));
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch application" });
   }
@@ -335,17 +463,17 @@ router.patch("/:id/status", async (req, res) => {
       return res.status(400).json({ error: "Invalid status value." });
     }
 
-    const record = await Career.findById(req.params.id);
-    if (!record) {
+    const match = await findRecordAcrossColleges(req.params.id, req.query.college);
+    if (!match) {
       return res.status(404).json({ error: "Application not found" });
     }
 
-    record.status = status;
-    await record.save();
+    match.record.status = status;
+    await match.record.save();
 
     res.status(200).json({
       message: `Application marked as ${status}.`,
-      record: formatRecord(record),
+      record: formatRecord(match.record, match.college),
     });
   } catch (error) {
     console.error("Error updating career status:", error);
@@ -355,10 +483,11 @@ router.patch("/:id/status", async (req, res) => {
 
 router.delete("/:id", async (req, res) => {
   try {
-    const deleted = await Career.findByIdAndDelete(req.params.id);
-    if (!deleted) {
+    const match = await findRecordAcrossColleges(req.params.id, req.query.college);
+    if (!match) {
       return res.status(404).json({ error: "Application not found" });
     }
+    await match.Model.findByIdAndDelete(req.params.id);
     res.status(200).json({ message: "Application deleted successfully" });
   } catch (error) {
     res.status(500).json({ error: "Failed to delete application" });

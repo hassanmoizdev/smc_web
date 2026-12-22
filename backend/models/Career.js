@@ -67,6 +67,12 @@ const postgraduateSchema = new mongoose.Schema(
 
 const careerSchema = new mongoose.Schema(
   {
+    college: {
+      type: String,
+      enum: ["SMC", "MNSMC"],
+      default: "SMC",
+      required: true,
+    },
     appliedPost: { type: String, required: true, trim: true },
     name: { type: String, required: true },
     fatherName: { type: String, required: true },
@@ -108,4 +114,7 @@ const careerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-export default mongoose.model("Career", careerSchema);
+export const Career = mongoose.model("Career", careerSchema);
+export const MnsmcCareer = mongoose.model("MnsmcCareer", careerSchema, "mnsmc_careers");
+
+export default Career;
