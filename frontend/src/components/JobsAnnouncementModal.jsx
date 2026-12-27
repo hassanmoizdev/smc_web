@@ -120,6 +120,11 @@ const JobsAnnouncementModal = () => {
                     <h3 className="text-base font-bold text-gray-900 leading-snug">
                       {info.name}
                     </h3>
+                    {info.lastDate && (
+                      <p className="mt-1 text-xs font-bold text-[#8B0000]">
+                        Last Date to Apply: {info.lastDate}
+                      </p>
+                    )}
                     <ul className="mt-2 space-y-1 text-xs text-gray-600">
                       {col.highlights.map((h) => (
                         <li key={h} className="flex items-center gap-1.5">

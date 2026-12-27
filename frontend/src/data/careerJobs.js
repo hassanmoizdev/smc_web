@@ -7,6 +7,7 @@ export const COLLEGES = {
       "Institution-specific, non-transferable contract recruitment (3 years, extendable) against initial recruitment quota.",
     hardCopyAddress:
       "Office of the Principal, Sargodha Medical College, Faisalabad Road, Sargodha",
+    lastDate: "07 January 2027",
   },
   MNSMC: {
     key: "MNSMC",
@@ -95,6 +96,16 @@ export const CAREER_JOBS_BY_COLLEGE = {
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
       qualification: qualClinicalAssoc("Paediatric Medicine", "Medicine"),
+    },
+    {
+      srNo: 7,
+      title: "Professor of Obstetrics & Gynaecology",
+      rank: "Professor",
+      bps: "20",
+      posts: 1,
+      ageLimit: AGE_PROF_ASSOC,
+      qualification:
+        "MBBS or equivalent qualification recognized by PMC/PMDC with valid PMC/PMDC registration, and FCPS/MD/MRCPCH/Diplomate American Board in Obs & Gynae or equivalent qualification in Obs & Gynae recognized by PMC/PMDC; AND 3 years' experience as Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMDC, OR not less than 8 years as Assistant Professor (BS-18) and Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMC/PMDC, OR 9 years' teaching experience as Assistant Professor (BS-18) or Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMC/PMDC; AND 5 research papers published as Assistant Professor (BS-18) or Associate Professor Obs & Gynae (BS-19), recognized by PMC/PMDC or the Higher Education Commission (HEC).",
     },
   ],
   MNSMC: [

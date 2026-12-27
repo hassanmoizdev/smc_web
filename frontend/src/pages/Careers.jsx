@@ -943,6 +943,11 @@ const handleChange = (e) => {
                   <h2 className="text-base sm:text-lg font-bold text-gray-900">
                     {info.name}
                   </h2>
+                  {info.lastDate && (
+                    <p className="text-xs font-semibold text-[#8b0000] mt-1">
+                      Last Date to Apply: {info.lastDate}
+                    </p>
+                  )}
                   <p className="text-xs text-gray-600 mt-1">
                     {isSelectedCollege
                       ? "Currently viewing & applying for this college"
@@ -961,6 +966,13 @@ const handleChange = (e) => {
               Teaching Faculty — {collegeInfo.name}
             </h1>
             <p className="mt-2 text-sm opacity-90">{collegeInfo.subtitle}</p>
+            {collegeInfo.lastDate && (
+              <p className="mt-3">
+                <span className="inline-block text-sm font-bold bg-amber-400 text-red-950 px-3 py-1 rounded">
+                  Last Date to Apply: {collegeInfo.lastDate}
+                </span>
+              </p>
+            )}
             <p className="mt-2 text-xs bg-white/15 inline-block px-3 py-1 rounded">
               Important: One CNIC can only be used to apply for one post per college. Select a position below to apply.
             </p>

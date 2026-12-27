@@ -54,6 +54,7 @@ const AVAILABLE_POSTS_BY_COLLEGE = {
     "Associate Professor of Nephrology",
     "Associate Professor of Obs & Gynae",
     "Associate Professor of Paediatric Medicine",
+    "Professor of Obstetrics & Gynaecology",
   ],
   MNSMC: [
     "Prof. of Anatomy",
