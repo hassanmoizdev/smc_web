@@ -1,3 +1,5 @@
+// closesAt is midnight Pakistan time at the end of lastDate. The API enforces the
+// same deadlines: keep in sync with backend/routes/careersRoutes.js.
 export const COLLEGES = {
   SMC: {
     key: "SMC",
@@ -7,7 +9,8 @@ export const COLLEGES = {
       "Institution-specific, non-transferable contract recruitment (3 years, extendable) against initial recruitment quota.",
     hardCopyAddress:
       "Office of the Principal, Sargodha Medical College, Faisalabad Road, Sargodha",
-    lastDate: "07 January 2027",
+    lastDate: "28 December 2026",
+    closesAt: "2026-12-29T00:00:00+05:00",
   },
   MNSMC: {
     key: "MNSMC",
@@ -17,8 +20,13 @@ export const COLLEGES = {
       "Institution-specific, non-transferable contract recruitment (3 years, extendable) under Specialized Healthcare & Medical Education Department, Lahore.",
     hardCopyAddress:
       "Office of the Principal, Sargodha Medical College, Sargodha (for Maryam Nawaz Sharif Medical College, Mianwali)",
+    lastDate: "07 January 2027",
+    closesAt: "2027-01-08T00:00:00+05:00",
   },
 };
+
+export const isCollegeClosed = (collegeKey, now = Date.now()) =>
+  now >= Date.parse(COLLEGES[collegeKey].closesAt);
 
 const AGE_PROF_ASSOC = "Male: 35–55 yrs | Female: 35–58 yrs";
 const AGE_ASST_SR = "Male: 25–50 yrs | Female: 25–53 yrs";

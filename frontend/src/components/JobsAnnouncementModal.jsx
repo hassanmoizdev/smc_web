@@ -8,6 +8,7 @@ import {
   FaHospitalAlt,
 } from "react-icons/fa";
 import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
+import useClosedColleges from "../hooks/useClosedColleges";
 
 const COLLEGE_SUMMARIES = [
   {
@@ -33,6 +34,7 @@ const COLLEGE_SUMMARIES = [
 const JobsAnnouncementModal = () => {
   const [isOpen, setIsOpen] = useState(true);
   const [previewCollege, setPreviewCollege] = useState("SMC");
+  const closedColleges = useClosedColleges();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -98,6 +100,7 @@ const JobsAnnouncementModal = () => {
             {COLLEGE_SUMMARIES.map((col) => {
               const info = COLLEGES[col.key];
               const isActive = previewCollege === col.key;
+              const isClosed = closedColleges[col.key];
               return (
                 <div
                   key={col.key}
@@ -122,7 +125,9 @@ const JobsAnnouncementModal = () => {
                     </h3>
                     {info.lastDate && (
                       <p className="mt-1 text-xs font-bold text-[#8B0000]">
-                        Last Date to Apply: {info.lastDate}
+                        {isClosed
+                          ? `Applications Closed (last date was ${info.lastDate})`
+                          : `Last Date to Apply: ${info.lastDate}`}
                       </p>
                     )}
                     <ul className="mt-2 space-y-1 text-xs text-gray-600">
@@ -147,14 +152,20 @@ const JobsAnnouncementModal = () => {
                     >
                       {isActive ? "Viewing Positions" : "View Positions"}
                     </button>
-                    <Link
-                      to={`/careers?college=${col.key}`}
-                      onClick={() => setIsOpen(false)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-colors shadow-sm"
-                    >
-                      <span>Apply Now</span>
-                      <FaArrowRight size={11} />
-                    </Link>
+                    {isClosed ? (
+                      <span className="flex-1 inline-flex items-center justify-center px-3 py-2 text-xs font-semibold bg-gray-200 text-gray-600 rounded-lg">
+                        Applications Closed
+                      </span>
+                    ) : (
+                      <Link
+                        to={`/careers?college=${col.key}`}
+                        onClick={() => setIsOpen(false)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-colors shadow-sm"
+                      >
+                        <span>Apply Now</span>
+                        <FaArrowRight size={11} />
+                      </Link>
+                    )}
                   </div>
                 </div>
               );
@@ -167,13 +178,15 @@ const JobsAnnouncementModal = () => {
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#8B0000]">
                 {COLLEGES[previewCollege].name} — Available Positions ({previewJobs.length})
               </h3>
-              <Link
-                to={`/careers?college=${previewCollege}`}
-                onClick={() => setIsOpen(false)}
-                className="text-xs font-semibold text-[#8B0000] hover:underline inline-flex items-center gap-1"
-              >
-                Open {previewCollege} Form <FaArrowRight size={10} />
-              </Link>
+              {!closedColleges[previewCollege] && (
+                <Link
+                  to={`/careers?college=${previewCollege}`}
+                  onClick={() => setIsOpen(false)}
+                  className="text-xs font-semibold text-[#8B0000] hover:underline inline-flex items-center gap-1"
+                >
+                  Open {previewCollege} Form <FaArrowRight size={10} />
+                </Link>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
               {previewJobs.map((pos) => (
@@ -223,22 +236,26 @@ const JobsAnnouncementModal = () => {
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/careers?college=SMC"
-              onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold border border-[#8B0000] text-[#8B0000] rounded-lg hover:bg-red-50 transition-colors"
-            >
-              <span>Apply: SMC Sargodha</span>
-              <FaArrowRight size={11} />
-            </Link>
-            <Link
-              to="/careers?college=MNSMC"
-              onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-all shadow-md"
-            >
-              <span>Apply: MNSMC Mianwali</span>
-              <FaArrowRight size={11} />
-            </Link>
+            {!closedColleges.SMC && (
+              <Link
+                to="/careers?college=SMC"
+                onClick={() => setIsOpen(false)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold border border-[#8B0000] text-[#8B0000] rounded-lg hover:bg-red-50 transition-colors"
+              >
+                <span>Apply: SMC Sargodha</span>
+                <FaArrowRight size={11} />
+              </Link>
+            )}
+            {!closedColleges.MNSMC && (
+              <Link
+                to="/careers?college=MNSMC"
+                onClick={() => setIsOpen(false)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold bg-[#8B0000] text-white rounded-lg hover:bg-red-900 transition-all shadow-md"
+              >
+                <span>Apply: MNSMC Mianwali</span>
+                <FaArrowRight size={11} />
+              </Link>
+            )}
           </div>
         </div>
       </div>

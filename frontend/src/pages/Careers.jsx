@@ -7,6 +7,7 @@ import { Helmet } from "react-helmet-async";
 import { CONTENT_API, resolveMediaUrl } from "../api";
 import { FaShieldAlt, FaHospitalAlt } from "react-icons/fa";
 import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
+import useClosedColleges from "../hooks/useClosedColleges";
 
 const parseCollegeParam = (val) => {
   const upper = String(val || "").trim().toUpperCase();
@@ -119,6 +120,9 @@ const Careers = () => {
   }, [searchParams]);
 
   const collegeInfo = COLLEGES[selectedCollege];
+  const closedColleges = useClosedColleges();
+  const isClosed = closedColleges[selectedCollege];
+  const otherCollege = selectedCollege === "SMC" ? "MNSMC" : "SMC";
   const collegeJobs = useMemo(
     () => CAREER_JOBS_BY_COLLEGE[selectedCollege] || [],
     [selectedCollege]
@@ -945,12 +949,16 @@ const handleChange = (e) => {
                   </h2>
                   {info.lastDate && (
                     <p className="text-xs font-semibold text-[#8b0000] mt-1">
-                      Last Date to Apply: {info.lastDate}
+                      {closedColleges[key]
+                        ? `Applications Closed (last date was ${info.lastDate})`
+                        : `Last Date to Apply: ${info.lastDate}`}
                     </p>
                   )}
                   <p className="text-xs text-gray-600 mt-1">
                     {isSelectedCollege
-                      ? "Currently viewing & applying for this college"
+                      ? closedColleges[key]
+                        ? "Currently viewing this college"
+                        : "Currently viewing & applying for this college"
                       : "Click to switch to this college's positions"}
                   </p>
                 </button>
@@ -969,7 +977,9 @@ const handleChange = (e) => {
             {collegeInfo.lastDate && (
               <p className="mt-3">
                 <span className="inline-block text-sm font-bold bg-amber-400 text-red-950 px-3 py-1 rounded">
-                  Last Date to Apply: {collegeInfo.lastDate}
+                  {isClosed
+                    ? `Applications Closed (last date was ${collegeInfo.lastDate})`
+                    : `Last Date to Apply: ${collegeInfo.lastDate}`}
                 </span>
               </p>
             )}
@@ -1057,14 +1067,17 @@ const handleChange = (e) => {
                         </button>
                         <button
                           type="button"
+                          disabled={isClosed}
                           onClick={() => handleSelectJob(job.title)}
                           className={`text-xs font-semibold px-4 py-2 rounded-md transition-colors ${
-                            isSelected
+                            isClosed
+                              ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                              : isSelected
                               ? "bg-green-700 text-white"
                               : "bg-[#8b0000] text-white hover:bg-[#6b0000]"
                           }`}
                         >
-                          {isSelected ? "Selected ✓" : "Select & Apply"}
+                          {isClosed ? "Closed" : isSelected ? "Selected ✓" : "Select & Apply"}
                         </button>
                       </div>
                     </div>
@@ -1173,6 +1186,26 @@ const handleChange = (e) => {
             </p>
           </div>
 
+          {/* Keep the form mounted after a submission so its PDF stays downloadable */}
+          {isClosed && !submittedApp ? (
+            <div className="p-8 text-center space-y-4">
+              <p className="text-lg font-bold text-[#8b0000]">
+                Applications for {collegeInfo.name} are closed.
+              </p>
+              <p className="text-sm text-gray-600">
+                The last date to apply was {collegeInfo.lastDate}.
+              </p>
+              {!closedColleges[otherCollege] && (
+                <button
+                  type="button"
+                  onClick={() => handleCollegeSwitch(otherCollege)}
+                  className="bg-[#8b0000] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#6b0000] transition-colors"
+                >
+                  Apply for {COLLEGES[otherCollege].name}
+                </button>
+              )}
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="p-8 space-y-8">
             {/* Post Selection */}
             <div>
@@ -1870,10 +1903,14 @@ const handleChange = (e) => {
               )}
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isClosed}
                 className="bg-[#8b0000] text-white px-8 py-3 rounded-md font-semibold hover:bg-[#6b0000] transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#8b0000] disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? "Submitting..." : "Submit Application"}
+                {isClosed
+                  ? "Applications Closed"
+                  : isSubmitting
+                  ? "Submitting..."
+                  : "Submit Application"}
               </button>
             </div>
             {submittedApp && (
@@ -1896,6 +1933,7 @@ const handleChange = (e) => {
   </div>
 )}
           </form>
+          )}
         </div>
       </div>
 

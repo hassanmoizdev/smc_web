@@ -46,6 +46,17 @@ const COLLEGE_LABELS = {
   MNSMC: "Maryam Nawaz Sharif Medical College, Mianwali",
 };
 
+// Applications close at these moments (midnight Pakistan time, UTC+05:00).
+// Keep in sync with COLLEGES in frontend/src/data/careerJobs.js.
+const APPLICATION_DEADLINES = {
+  SMC: { lastDate: "28 December 2026", closesAt: "2026-12-29T00:00:00+05:00" },
+  MNSMC: { lastDate: "07 January 2027", closesAt: "2027-01-08T00:00:00+05:00" },
+};
+
+function isApplicationClosed(college) {
+  return Date.now() >= Date.parse(APPLICATION_DEADLINES[college].closesAt);
+}
+
 const AVAILABLE_POSTS_BY_COLLEGE = {
   SMC: [
     "Professor of Orthopedics",
@@ -204,6 +215,12 @@ router.post("/", cpUpload, async (req, res) => {
     const college = normalizeCollege(rawCollege) || "SMC";
     const allowedPosts = AVAILABLE_POSTS_BY_COLLEGE[college];
     const CareerModel = getCareerModel(college);
+
+    if (isApplicationClosed(college)) {
+      return res.status(403).json({
+        error: `Applications for ${COLLEGE_LABELS[college]} are closed. The last date to apply was ${APPLICATION_DEADLINES[college].lastDate}.`,
+      });
+    }
 
     if (!appliedPost?.trim() || !allowedPosts.includes(appliedPost.trim())) {
       return res.status(400).json({
