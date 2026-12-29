@@ -47,14 +47,42 @@ const COLLEGE_LABELS = {
 };
 
 // Applications close at these moments (midnight Pakistan time, UTC+05:00).
-// Keep in sync with COLLEGES in frontend/src/data/careerJobs.js.
+// Keep in sync with COLLEGES & CAREER_JOBS_BY_COLLEGE in frontend/src/data/careerJobs.js.
 const APPLICATION_DEADLINES = {
-  SMC: { lastDate: "28 December 2026", closesAt: "2026-12-29T00:00:00+05:00" },
-  MNSMC: { lastDate: "07 January 2027", closesAt: "2027-01-08T00:00:00+05:00" },
+  SMC: { lastDate: "07 January 2027", closesAt: "2027-01-08T00:00:00+05:00" },
+  MNSMC: { lastDate: "12 January 2027 (11:59:59 PM)", closesAt: "2027-01-13T00:00:00+05:00" },
 };
 
-function isApplicationClosed(college) {
-  return Date.now() >= Date.parse(APPLICATION_DEADLINES[college].closesAt);
+const SMC_CLOSED_28_DEC_DEADLINE = {
+  lastDate: "28 December 2026",
+  closesAt: "2026-12-29T00:00:00+05:00",
+};
+
+const POST_DEADLINES_BY_COLLEGE = {
+  SMC: {
+    "Professor of Orthopedics": SMC_CLOSED_28_DEC_DEADLINE,
+    "Professor of Neurosurgery": SMC_CLOSED_28_DEC_DEADLINE,
+    "Professor of Physiology": SMC_CLOSED_28_DEC_DEADLINE,
+    "Associate Professor of Nephrology": SMC_CLOSED_28_DEC_DEADLINE,
+    "Associate Professor of Obs & Gynae": SMC_CLOSED_28_DEC_DEADLINE,
+    "Associate Professor of Paediatric Medicine": SMC_CLOSED_28_DEC_DEADLINE,
+    "Professor of Obstetrics & Gynaecology": {
+      lastDate: "07 January 2027",
+      closesAt: "2027-01-08T00:00:00+05:00",
+    },
+  },
+};
+
+function getPostDeadline(college, postTitle) {
+  return (
+    POST_DEADLINES_BY_COLLEGE[college]?.[postTitle] ||
+    APPLICATION_DEADLINES[college]
+  );
+}
+
+function isPostClosed(college, postTitle) {
+  const deadline = getPostDeadline(college, postTitle);
+  return Date.now() >= Date.parse(deadline.closesAt);
 }
 
 const AVAILABLE_POSTS_BY_COLLEGE = {
@@ -216,15 +244,16 @@ router.post("/", cpUpload, async (req, res) => {
     const allowedPosts = AVAILABLE_POSTS_BY_COLLEGE[college];
     const CareerModel = getCareerModel(college);
 
-    if (isApplicationClosed(college)) {
-      return res.status(403).json({
-        error: `Applications for ${COLLEGE_LABELS[college]} are closed. The last date to apply was ${APPLICATION_DEADLINES[college].lastDate}.`,
-      });
-    }
-
     if (!appliedPost?.trim() || !allowedPosts.includes(appliedPost.trim())) {
       return res.status(400).json({
         error: `Please select a valid post for ${COLLEGE_LABELS[college]}.`,
+      });
+    }
+
+    const postDeadline = getPostDeadline(college, appliedPost.trim());
+    if (isPostClosed(college, appliedPost.trim())) {
+      return res.status(403).json({
+        error: `Applications for "${appliedPost.trim()}" (${COLLEGE_LABELS[college]}) are closed. The last date to apply was ${postDeadline.lastDate}.`,
       });
     }
 

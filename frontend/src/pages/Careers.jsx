@@ -6,7 +6,7 @@ import Captcha from "../components/Captcha";
 import { Helmet } from "react-helmet-async";
 import { CONTENT_API, resolveMediaUrl } from "../api";
 import { FaShieldAlt, FaHospitalAlt } from "react-icons/fa";
-import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
+import { COLLEGES, CAREER_JOBS_BY_COLLEGE, isJobClosed } from "../data/careerJobs";
 import useClosedColleges from "../hooks/useClosedColleges";
 
 const parseCollegeParam = (val) => {
@@ -135,15 +135,21 @@ const Careers = () => {
 
   const filteredJobs = useMemo(() => {
     const q = jobSearch.trim().toLowerCase();
-    return collegeJobs.filter((job) => {
-      const matchesRank = rankFilter === "All" || job.rank === rankFilter;
-      const matchesQuery =
-        !q ||
-        job.title.toLowerCase().includes(q) ||
-        `bps-${job.bps}`.includes(q);
-      return matchesRank && matchesQuery;
-    });
-  }, [collegeJobs, rankFilter, jobSearch]);
+    return collegeJobs
+      .filter((job) => {
+        const matchesRank = rankFilter === "All" || job.rank === rankFilter;
+        const matchesQuery =
+          !q ||
+          job.title.toLowerCase().includes(q) ||
+          `bps-${job.bps}`.includes(q);
+        return matchesRank && matchesQuery;
+      })
+      .sort(
+        (a, b) =>
+          Number(isJobClosed(selectedCollege, a)) -
+          Number(isJobClosed(selectedCollege, b))
+      );
+  }, [collegeJobs, rankFilter, jobSearch, selectedCollege]);
 
   const handleCollegeSwitch = (collegeKey) => {
     if (collegeKey === selectedCollege) return;
@@ -336,6 +342,16 @@ const handleChange = (e) => {
       setSubmitStatus({
         type: "error",
         message: "Please select a post from the available positions before submitting.",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
+    const chosenJob = collegeJobs.find((j) => j.title === formData.appliedPost);
+    if (chosenJob && isJobClosed(selectedCollege, chosenJob)) {
+      setSubmitStatus({
+        type: "error",
+        message: `Applications for "${chosenJob.title}" are closed (last date was ${chosenJob.lastDate || collegeInfo.lastDate}).`,
       });
       setIsSubmitting(false);
       return;
@@ -916,7 +932,8 @@ const handleChange = (e) => {
             {["SMC", "MNSMC"].map((key) => {
               const info = COLLEGES[key];
               const jobs = CAREER_JOBS_BY_COLLEGE[key] || [];
-              const totalPosts = jobs.reduce((sum, j) => sum + j.posts, 0);
+              const openJobs = jobs.filter((j) => !isJobClosed(key, j));
+              const openPosts = openJobs.reduce((sum, j) => sum + j.posts, 0);
               const isSelectedCollege = selectedCollege === key;
               return (
                 <button
@@ -941,7 +958,8 @@ const handleChange = (e) => {
                       {key === "SMC" ? "Sargodha" : "Mianwali"}
                     </span>
                     <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                      {jobs.length} Categories • {totalPosts} Posts
+                      {openJobs.length} Open • {openPosts}{" "}
+                      {openPosts === 1 ? "Post" : "Posts"}
                     </span>
                   </div>
                   <h2 className="text-base sm:text-lg font-bold text-gray-900">
@@ -1021,13 +1039,16 @@ const handleChange = (e) => {
               </p>
             ) : (
               filteredJobs.map((job) => {
+                const jobClosed = isJobClosed(selectedCollege, job);
                 const isSelected = formData.appliedPost === job.title;
                 const isExpanded = expandedJob === `${selectedCollege}-${job.srNo}`;
                 return (
                   <div
                     key={`${selectedCollege}-${job.srNo}`}
                     className={`border rounded-lg p-4 transition-all ${
-                      isSelected
+                      jobClosed
+                        ? "border-gray-200 bg-gray-50 opacity-80"
+                        : isSelected
                         ? "border-[#8b0000] bg-red-50/40 ring-1 ring-[#8b0000]"
                         : "border-gray-200 bg-white hover:border-gray-300"
                     }`}
@@ -1047,6 +1068,15 @@ const handleChange = (e) => {
                           <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
                             Posts: {job.posts}
                           </span>
+                          {jobClosed ? (
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">
+                              Closed ({job.lastDate || collegeInfo.lastDate})
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              Open until {job.lastDate || collegeInfo.lastDate}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-gray-600 mt-1">
                           <strong>Age Limit:</strong> {job.ageLimit}
@@ -1067,17 +1097,17 @@ const handleChange = (e) => {
                         </button>
                         <button
                           type="button"
-                          disabled={isClosed}
+                          disabled={jobClosed}
                           onClick={() => handleSelectJob(job.title)}
                           className={`text-xs font-semibold px-4 py-2 rounded-md transition-colors ${
-                            isClosed
+                            jobClosed
                               ? "bg-gray-300 text-gray-600 cursor-not-allowed"
                               : isSelected
                               ? "bg-green-700 text-white"
                               : "bg-[#8b0000] text-white hover:bg-[#6b0000]"
                           }`}
                         >
-                          {isClosed ? "Closed" : isSelected ? "Selected ✓" : "Select & Apply"}
+                          {jobClosed ? "Closed" : isSelected ? "Selected ✓" : "Select & Apply"}
                         </button>
                       </div>
                     </div>
@@ -1235,12 +1265,20 @@ const handleChange = (e) => {
                     className={inputClass}
                   >
                     <option value="">-- Select a Post --</option>
-                    {collegeJobs.map((job) => (
-                      <option key={`${selectedCollege}-${job.srNo}`} value={job.title}>
-                        {job.srNo}. {job.title} (BPS-{job.bps} — {job.posts}{" "}
-                        {job.posts === 1 ? "Post" : "Posts"})
-                      </option>
-                    ))}
+                    {collegeJobs.map((job) => {
+                      const jobClosed = isJobClosed(selectedCollege, job);
+                      return (
+                        <option
+                          key={`${selectedCollege}-${job.srNo}`}
+                          value={job.title}
+                          disabled={jobClosed}
+                        >
+                          {job.srNo}. {job.title} (BPS-{job.bps} — {job.posts}{" "}
+                          {job.posts === 1 ? "Post" : "Posts"})
+                          {jobClosed ? ` — Closed (${job.lastDate || collegeInfo.lastDate})` : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
                     Note: You may apply for only one post per CNIC in {collegeInfo.shortName}.

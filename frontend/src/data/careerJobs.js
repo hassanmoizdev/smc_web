@@ -1,5 +1,16 @@
-// closesAt is midnight Pakistan time at the end of lastDate. The API enforces the
-// same deadlines: keep in sync with backend/routes/careersRoutes.js.
+// closesAt is midnight Pakistan time at the end of lastDate (i.e. 11:59:59 PM is still valid).
+// The API enforces the same deadlines: keep in sync with backend/routes/careersRoutes.js.
+export const DEC_28_CLOSES_AT = "2026-12-29T00:00:00+05:00";
+
+export const CLOSED_28_DEC_SMC_POSTS = [
+  "Professor of Orthopedics",
+  "Professor of Neurosurgery",
+  "Professor of Physiology",
+  "Associate Professor of Nephrology",
+  "Associate Professor of Obs & Gynae",
+  "Associate Professor of Paediatric Medicine",
+];
+
 export const COLLEGES = {
   SMC: {
     key: "SMC",
@@ -9,8 +20,8 @@ export const COLLEGES = {
       "Institution-specific, non-transferable contract recruitment (3 years, extendable) against initial recruitment quota.",
     hardCopyAddress:
       "Office of the Principal, Sargodha Medical College, Faisalabad Road, Sargodha",
-    lastDate: "28 December 2026",
-    closesAt: "2026-12-29T00:00:00+05:00",
+    lastDate: "07 January 2027",
+    closesAt: "2027-01-08T00:00:00+05:00",
   },
   MNSMC: {
     key: "MNSMC",
@@ -20,13 +31,21 @@ export const COLLEGES = {
       "Institution-specific, non-transferable contract recruitment (3 years, extendable) under Specialized Healthcare & Medical Education Department, Lahore.",
     hardCopyAddress:
       "Office of the Principal, Sargodha Medical College, Sargodha (for Maryam Nawaz Sharif Medical College, Mianwali)",
-    lastDate: "07 January 2027",
-    closesAt: "2027-01-08T00:00:00+05:00",
+    lastDate: "12 January 2027 (11:59:59 PM)",
+    closesAt: "2027-01-13T00:00:00+05:00",
   },
 };
 
-export const isCollegeClosed = (collegeKey, now = Date.now()) =>
-  now >= Date.parse(COLLEGES[collegeKey].closesAt);
+export const isJobClosed = (collegeKey, job, now = Date.now()) => {
+  const closesAt = job?.closesAt || COLLEGES[collegeKey]?.closesAt;
+  return closesAt ? now >= Date.parse(closesAt) : false;
+};
+
+export const isCollegeClosed = (collegeKey, now = Date.now()) => {
+  const jobs = CAREER_JOBS_BY_COLLEGE[collegeKey] || [];
+  if (jobs.length === 0) return now >= Date.parse(COLLEGES[collegeKey].closesAt);
+  return jobs.every((job) => isJobClosed(collegeKey, job, now));
+};
 
 const AGE_PROF_ASSOC = "Male: 35–55 yrs | Female: 35–58 yrs";
 const AGE_ASST_SR = "Male: 25–50 yrs | Female: 25–53 yrs";
@@ -58,6 +77,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "20",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualClinicalProf("Orthopedics", "General Surgery"),
     },
     {
@@ -67,6 +88,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "20",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualClinicalProf("Neurosurgery", "General Surgery"),
     },
     {
@@ -76,6 +99,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "20",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualBasicProf("Physiology"),
     },
     {
@@ -85,6 +110,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "19",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualClinicalAssoc("Nephrology", "Medicine"),
     },
     {
@@ -94,6 +121,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "19",
       posts: 2,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualClinicalAssoc("Obs & Gynae"),
     },
     {
@@ -103,6 +132,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "19",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "28 December 2026",
+      closesAt: DEC_28_CLOSES_AT,
       qualification: qualClinicalAssoc("Paediatric Medicine", "Medicine"),
     },
     {
@@ -112,6 +143,8 @@ export const CAREER_JOBS_BY_COLLEGE = {
       bps: "20",
       posts: 1,
       ageLimit: AGE_PROF_ASSOC,
+      lastDate: "07 January 2027",
+      closesAt: "2027-01-08T00:00:00+05:00",
       qualification:
         "MBBS or equivalent qualification recognized by PMC/PMDC with valid PMC/PMDC registration, and FCPS/MD/MRCPCH/Diplomate American Board in Obs & Gynae or equivalent qualification in Obs & Gynae recognized by PMC/PMDC; AND 3 years' experience as Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMDC, OR not less than 8 years as Assistant Professor (BS-18) and Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMC/PMDC, OR 9 years' teaching experience as Assistant Professor (BS-18) or Associate Professor Obs & Gynae (BS-19) in an institution recognized by PMC/PMDC; AND 5 research papers published as Assistant Professor (BS-18) or Associate Professor Obs & Gynae (BS-19), recognized by PMC/PMDC or the Higher Education Commission (HEC).",
     },

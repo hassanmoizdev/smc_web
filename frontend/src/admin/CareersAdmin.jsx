@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { CONTENT_API, REQUEST_CONFIG, resolveMediaUrl, isPdfUrl } from "../api";
-import { COLLEGES } from "../data/careerJobs";
+import { COLLEGES, CLOSED_28_DEC_SMC_POSTS, DEC_28_CLOSES_AT } from "../data/careerJobs";
+import { exportCareersToExcel } from "../utils/exportCareersExcel";
 import {
   Briefcase,
   Eye,
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   XCircle,
   FileText,
+  FileSpreadsheet,
 } from "lucide-react";
 
 const statusOptions = ["pending", "reviewed", "shortlisted", "rejected"];
@@ -89,6 +91,19 @@ function CareersAdmin() {
     [recordsByCollege, activeCollege]
   );
 
+  const closed28DecRecords = useMemo(() => {
+    const cutoffMs = Date.parse(DEC_28_CLOSES_AT);
+    return (recordsByCollege.SMC || []).filter((r) => {
+      if (r.appliedPost && CLOSED_28_DEC_SMC_POSTS.includes(r.appliedPost)) {
+        return true;
+      }
+      if (!r.appliedPost && r.createdAt) {
+        return new Date(r.createdAt).getTime() < cutoffMs;
+      }
+      return false;
+    });
+  }, [recordsByCollege]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return records;
@@ -162,12 +177,45 @@ function CareersAdmin() {
             {records.length !== 1 ? "s" : ""}
           </p>
         </div>
-        <button
-          onClick={fetchRecords}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-semibold hover:bg-gray-50"
-        >
-          <RefreshCw size={16} /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={loading || closed28DecRecords.length === 0}
+            onClick={() =>
+              exportCareersToExcel(
+                closed28DecRecords,
+                "SMC_Closed_Posts_28Dec2026.xlsx"
+              )
+            }
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            title="Download all applications for the 6 SMC posts that closed on 28 December 2026"
+          >
+            <FileSpreadsheet size={16} />
+            <span>
+              Download 28-Dec Closed Posts ({closed28DecRecords.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={loading || filtered.length === 0}
+            onClick={() =>
+              exportCareersToExcel(
+                filtered,
+                `${activeCollege}_Applications.xlsx`
+              )
+            }
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <FileSpreadsheet size={16} />
+            <span>Export Current Tab</span>
+          </button>
+          <button
+            onClick={fetchRecords}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-semibold hover:bg-gray-50"
+          >
+            <RefreshCw size={16} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Separate College Tabs */}

@@ -7,29 +7,33 @@ import {
   FaCheckCircle,
   FaHospitalAlt,
 } from "react-icons/fa";
-import { COLLEGES, CAREER_JOBS_BY_COLLEGE } from "../data/careerJobs";
+import { COLLEGES, CAREER_JOBS_BY_COLLEGE, isJobClosed } from "../data/careerJobs";
 import useClosedColleges from "../hooks/useClosedColleges";
 
-const COLLEGE_SUMMARIES = [
-  {
-    key: "SMC",
-    badge: "Sargodha",
-    postsCount: CAREER_JOBS_BY_COLLEGE.SMC.length,
-    vacanciesCount: CAREER_JOBS_BY_COLLEGE.SMC.reduce((s, j) => s + j.posts, 0),
-    highlights: ["Professors (BPS-20)", "Associate Professors (BPS-19)"],
-  },
-  {
-    key: "MNSMC",
-    badge: "Mianwali",
-    postsCount: CAREER_JOBS_BY_COLLEGE.MNSMC.length,
-    vacanciesCount: CAREER_JOBS_BY_COLLEGE.MNSMC.reduce((s, j) => s + j.posts, 0),
-    highlights: [
-      "Professors (BPS-20)",
-      "Associate Professors (BPS-19)",
-      "Assistant Professors & Senior Registrars (BPS-18)",
-    ],
-  },
-];
+const getCollegeSummary = (key) => {
+  const jobs = CAREER_JOBS_BY_COLLEGE[key] || [];
+  const openJobs = jobs.filter((j) => !isJobClosed(key, j));
+  const openVacancies = openJobs.reduce((s, j) => s + j.posts, 0);
+  const closedCount = jobs.length - openJobs.length;
+  return {
+    key,
+    badge: key === "SMC" ? "Sargodha" : "Mianwali",
+    openJobsCount: openJobs.length,
+    openVacancies,
+    closedCount,
+    highlights:
+      key === "SMC"
+        ? [
+            "Open: Professor of Obstetrics & Gynaecology (BPS-20)",
+            ...(closedCount > 0 ? [`${closedCount} earlier posts closed on 28 Dec 2026`] : []),
+          ]
+        : [
+            "Professors (BPS-20)",
+            "Associate Professors (BPS-19)",
+            "Assistant Professors & Senior Registrars (BPS-18)",
+          ],
+  };
+};
 
 const JobsAnnouncementModal = () => {
   const [isOpen, setIsOpen] = useState(true);
@@ -52,7 +56,10 @@ const JobsAnnouncementModal = () => {
 
   if (!isOpen) return null;
 
-  const previewJobs = CAREER_JOBS_BY_COLLEGE[previewCollege] || [];
+  const previewJobs = [...(CAREER_JOBS_BY_COLLEGE[previewCollege] || [])].sort(
+    (a, b) => Number(isJobClosed(previewCollege, a)) - Number(isJobClosed(previewCollege, b))
+  );
+  const collegeSummaries = ["SMC", "MNSMC"].map(getCollegeSummary);
 
   return (
     <div
@@ -97,7 +104,7 @@ const JobsAnnouncementModal = () => {
         <div className="p-5 overflow-y-auto bg-gray-50 space-y-5">
           {/* Both Colleges Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {COLLEGE_SUMMARIES.map((col) => {
+            {collegeSummaries.map((col) => {
               const info = COLLEGES[col.key];
               const isActive = previewCollege === col.key;
               const isClosed = closedColleges[col.key];
@@ -117,7 +124,8 @@ const JobsAnnouncementModal = () => {
                         {col.badge}
                       </span>
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                        {col.postsCount} Categories • {col.vacanciesCount} Posts
+                        {col.openJobsCount} Open • {col.openVacancies}{" "}
+                        {col.openVacancies === 1 ? "Post" : "Posts"}
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-gray-900 leading-snug">
@@ -189,24 +197,36 @@ const JobsAnnouncementModal = () => {
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
-              {previewJobs.map((pos) => (
-                <div
-                  key={`${previewCollege}-${pos.srNo}`}
-                  className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
-                >
-                  <p className="text-xs font-semibold text-gray-900 leading-snug">
-                    {pos.srNo}. {pos.title}
-                  </p>
-                  <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
-                    <span className="font-semibold px-2 py-0.5 rounded-full bg-[#8B0000]/10 text-[#8B0000]">
-                      BPS-{pos.bps}
-                    </span>
-                    <span className="font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                      {pos.posts}
-                    </span>
+              {previewJobs.map((pos) => {
+                const posClosed = isJobClosed(previewCollege, pos);
+                return (
+                  <div
+                    key={`${previewCollege}-${pos.srNo}`}
+                    className={`border rounded-lg px-3 py-2 flex items-center justify-between gap-2 ${
+                      posClosed
+                        ? "bg-gray-100 border-gray-200 opacity-75"
+                        : "bg-gray-50 border-gray-200"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-gray-900 leading-snug">
+                      {pos.srNo}. {pos.title}
+                    </p>
+                    <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
+                      {posClosed && (
+                        <span className="font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
+                          Closed
+                        </span>
+                      )}
+                      <span className="font-semibold px-2 py-0.5 rounded-full bg-[#8B0000]/10 text-[#8B0000]">
+                        BPS-{pos.bps}
+                      </span>
+                      <span className="font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        {pos.posts}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
